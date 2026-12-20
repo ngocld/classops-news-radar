@@ -33,7 +33,7 @@ CMD ["uvicorn", "classops.api.main:app", "--host", "0.0.0.0", "--port", "8000", 
 
 FROM runtime AS test
 USER root
-COPY requirements-dev.txt .
+COPY requirements.txt requirements-dev.txt ./
 RUN pip install -r requirements-dev.txt
 COPY --chown=app:app tests/ ./tests/
 COPY --chown=app:app pyproject.toml ./
