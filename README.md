@@ -123,7 +123,7 @@ tests/             unit/ · integration/ · data/ · model/
 monitoring/        prometheus.yml · alerts.yml (6 luật) · alertmanager.yml · grafana/ (2 dashboard)
 scripts/           simulate_traffic.py · build_dashboards.py · export_openapi.py
 config/            routing.json (kênh -> phòng ban)
-docs/              phần A · phần E · hướng dẫn vận hành · kịch bản demo · openapi.json · slide
+docs/              tài liệu phần A–F · hướng dẫn vận hành · kịch bản demo · openapi.json
 reports/           metrics.json + biểu đồ của lần train gần nhất
 ```
 
@@ -131,12 +131,12 @@ reports/           metrics.json + biểu đồ của lần train gần nhất
 
 | Phần | Tài liệu |
 |---|---|
-| A – Problem definition | [docs/phan-A-problem-definition.md](docs/phan-A-problem-definition.md) |
-| B – System design | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| C – Implementation | `src/`, `docker-compose.yml`, `monitoring/` |
-| D – Testing & CI/CD | `tests/`, `.github/workflows/ci.yml` |
+| A – Problem definition | [docs/A-problem-definition.md](docs/A-problem-definition.md) |
+| B – System design | [ARCHITECTURE.md](ARCHITECTURE.md) · bản giải thích đầy đủ [docs/B-system-design.md](docs/B-system-design.md) |
+| C – Implementation | [docs/C-implementation.md](docs/C-implementation.md) |
+| D – Testing & CI/CD | [docs/D-testing-cicd.md](docs/D-testing-cicd.md) |
 | E – Responsible AI | [docs/E-responsible-ai.md](docs/E-responsible-ai.md) |
-| F – Documentation | README này, [docs/operations.md](docs/operations.md), Swagger `/docs` |
+| F – Documentation | [docs/F-documentation.md](docs/F-documentation.md) (bản đồ tài liệu, danh mục nộp bài) · [docs/operations.md](docs/operations.md) · Swagger `/docs` |
 | Nhóm và quy trình | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Dữ liệu và giấy phép

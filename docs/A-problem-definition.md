@@ -15,6 +15,17 @@
 | User requirements and use cases | §4 Các bên liên quan, §5 Yêu cầu người dùng, §6 Use cases |
 | Success metrics (business, system, model) | §7 Chỉ số thành công 3 cấp |
 | Scope definition and constraints | §8 Phạm vi, §9 Ràng buộc và giả định, §10 Rủi ro |
+| *(Bổ sung)* Kết quả đạt được so với mục tiêu | §11 |
+| *(Bổ sung)* Câu hỏi hội đồng có thể hỏi | §12 |
+
+### Tóm tắt trong 1 phút
+
+- **Ai:** Sen Vàng Group (hư cấu), doanh nghiệp sản xuất – xuất khẩu, 6 phòng ban cần theo dõi tin quốc tế.
+- **Vấn đề:** ~5.000 tin tiếng Anh/ngày, một chuyên viên chỉ đọc lướt được ~8%, mất ~4 giờ/ngày; tin quan trọng đến muộn 12–24 giờ hoặc bị bỏ sót.
+- **Giải pháp:** hệ thống tự đọc toàn bộ tin, phân vào 4 kênh (World, Sports, Business, Sci/Tech), gửi đến phòng ban phụ trách trong ≤ 15 phút, lọc tin rác, và **tự học** từ phản hồi của phòng ban.
+- **Vì sao cần ML:** ~60% đầu vào không có chuyên mục (giả định); luật theo tên nguồn chỉ định tuyến đúng ~13% tin, trong khi một model đơn giản đạt 91,5% **[đo thật]**.
+- **Thành công nghĩa là:** ≥ 80% tin được tự động định tuyến với độ chính xác ≥ 95%, phòng ban báo nhầm ≤ 5%, p95 ≤ 200 ms, Macro-F1 ≥ 0,915.
+- **Kết quả:** đạt toàn bộ chỉ số bắt buộc (xem §11).
 
 ---
 
@@ -405,6 +416,46 @@ Tổng cộng chiếm khoảng 44% số lỗi. Đó là kiểu tin *"Nvidia báo
 
 ---
 
+## 11. Kết quả đạt được so với mục tiêu
+
+Mục tiêu đặt ở §7; kết quả đo trên hệ thống đã hoàn thành (chi tiết: [C-implementation.md](C-implementation.md) §6, §10).
+
+| Cấp | Chỉ số | Mục tiêu | Kết quả | Đạt? |
+|---|---|---|---|---|
+| Business | Tỉ lệ tin được phân loại | 100% | 100% (mọi tin qua API đều có kết quả) | Đạt |
+| | Tỉ lệ tự động định tuyến | ≥ 80% | 85,9% trên test; 83% khi chạy thật (có trộn tin rác) | Đạt |
+| | Gửi sai trên tin tự động | ≤ 5% | 3,8% | Đạt |
+| | Tin rác lọt vào bản tin | ≤ 5% | Chặn 76% tin ngoài phạm vi; tin hợp lệ bị lọc nhầm 4,7% | Một phần* |
+| | Thời gian tin đến phòng ban | ≤ 15 phút | Vài chục ms mỗi tin; phụ thuộc chu kỳ thu thập RSS | Đạt (về phía hệ thống) |
+| System | p95 latency `/predict` | ≤ 200 ms | 27 ms (model); lần gọi đầu sau khởi động ~230 ms | Đạt |
+| | Tỉ lệ lỗi 5xx | < 0,5% | 0 trong các lần chạy thử; có cảnh báo `HighErrorRate` | Đạt |
+| | Sẵn sàng | ≥ 99% giờ hành chính | Healthcheck + cảnh báo `ServiceDown`; chưa đo dài hạn | Chưa đo |
+| Model | Macro-F1 | ≥ 0,915 | 0,919 | Đạt |
+| | F1 mọi kênh | ≥ 0,88 | Thấp nhất 0,886 (Business) | Đạt |
+| | Độ chính xác nhóm tự động | ≥ 0,95 | 0,962 | Đạt |
+| | ECE | ≤ 0,05 | 0,012 | Đạt |
+| | OOD AUROC | ≥ 0,90 | 0,962 | Đạt |
+| | Tin hợp lệ bị lọc nhầm | ≤ 5% | 4,7% | Đạt |
+| | Macro-F1 cấp 2 (mức *Could*) | ≥ 0,85 | 0,821 | Chưa đạt |
+| Vòng học | Retrain tự động khi đủ nhãn hoặc drift | Có | Đã chạy thật: 30 nhãn → challenger v2 → shadow 98,7% → promote → rollback | Đạt |
+
+\* 24% tin rác còn lọt qua bộ lọc OOD vẫn được gửi kèm cờ hoặc vào hàng đợi duyệt trong nhiều trường hợp, vì độ tin cậy của chúng thường thấp. Chỉ số "tin rác lọt vào bản tin" cần đo trên dòng tin thật bằng kiểm tra mẫu 100 tin/tuần như §7.1.
+
+Các chỉ số business (thời gian đọc giảm từ 4 giờ xuống ~30 phút, tin đến sớm hơn 12–24 giờ) là **giả định** và chỉ đo được khi triển khai thật.
+
+## 12. Câu hỏi hội đồng có thể hỏi
+
+| Câu hỏi | Ý trả lời |
+|---|---|
+| Tin tức vốn đã có chuyên mục, sao cần ML? | ~60% đầu vào (Google Alerts, newsletter, bài chuyển tiếp) không có chuyên mục; chuyên mục của mỗi báo khác nhau và không khớp với phòng ban. Luật theo tên nguồn chỉ đúng ~13%. |
+| Sen Vàng có thật không? Số liệu kinh doanh lấy đâu? | Hư cấu, dựng theo mô hình doanh nghiệp xuất khẩu Việt Nam. Số kinh doanh là giả định và được đánh dấu rõ; số đo trên dữ liệu được đánh dấu **[đo thật]**. |
+| AG News là tin năm 2004, tiếng Anh, có hợp với doanh nghiệp Việt không? | Sen Vàng theo dõi tin quốc tế tiếng Anh (thị trường Mỹ, EU, Nhật, Hàn), nên ngôn ngữ phù hợp. Tin cũ là hạn chế; vòng học liên tục và giám sát drift là cách hệ thống thích nghi với tin mới. Hướng mở rộng: tiếng Việt bằng embedding đa ngôn ngữ. |
+| Vì sao 4 kênh mà không theo 6 phòng ban? | 4 kênh là nhãn có dữ liệu để học. Kênh → phòng ban là bảng cấu hình (`routing.json`), đổi được mà không train lại. |
+| Vì sao mục tiêu F1 là 0,915 chứ không phải 0,85 như gợi ý của đề? | Nhóm đo baseline thật được 0,915, nên đặt mục tiêu không thấp hơn baseline. |
+| Chỉ tự động 86% thì 14% còn lại ai lo? | Phần lớn vẫn được gửi kèm cờ "chưa chắc"; chỉ ~1% bắt buộc người duyệt. Ngân sách duyệt ~30 phút/ngày. |
+
+---
+
 ### Phụ lục – Cách tái lập số liệu [đo thật]
 
 | Hạng mục | Thiết lập |
@@ -415,4 +466,4 @@ Tổng cộng chiếm khoảng 44% số lỗi. Đó là kiểu tin *"Nvidia báo
 | Baseline luật | Trích tên nguồn trong ngoặc; mỗi nguồn có ≥ 20 mẫu train được gán nhãn đa số; áp dụng lên test |
 | Độ phủ – độ chính xác | Sắp tin test theo xác suất lớn nhất giảm dần; tính accuracy trên top-k% |
 
-*Script tái lập sẽ được đưa vào repo ở milestone M1, tại `notebooks/01_eda_baseline.ipynb` và `src/data/clean.py`.*
+*Code tương ứng trong repo: làm sạch ở `src/classops/data/clean.py`, đánh giá và đường coverage ở `src/classops/evaluate.py`. Số liệu của model cuối cùng nằm trong `reports/metrics.json`.*

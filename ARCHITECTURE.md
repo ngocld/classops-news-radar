@@ -1,6 +1,6 @@
 # ARCHITECTURE – ClassOps (Phần B: System Design & Architecture)
 
-> Hệ thống **Radar tin tức doanh nghiệp** cho Sen Vàng Group (doanh nghiệp hư cấu). Bối cảnh và yêu cầu: [docs/phan-A-problem-definition.md](docs/phan-A-problem-definition.md).
+> Hệ thống **Radar tin tức doanh nghiệp** cho Sen Vàng Group (doanh nghiệp hư cấu). Bối cảnh và yêu cầu: [docs/A-problem-definition.md](docs/A-problem-definition.md). Bản giải thích đầy đủ của phần B: [docs/B-system-design.md](docs/B-system-design.md).
 > Mọi số liệu trong tài liệu này được đo trên máy dev 22 vCPU, nếu không ghi chú khác. Kết quả đầy đủ nằm ở `reports/metrics.json` và trong MLflow.
 
 ## 1. Mục tiêu kiến trúc
@@ -199,7 +199,7 @@ Còn lại 113.146 tin. Bước validate sẽ dừng pipeline nếu phát hiện
 | Phân cấp (cấp 2) | Nhánh Sci/Tech: Hardware / Software / Cybersecurity (20NG) | Macro-F1 0.821 (mục tiêu Could là 0.85, chưa đạt) |
 | Hiệu năng | 1 tin, 1 luồng CPU | p50 23.9 ms, **p95 27.0 ms**; train đầy đủ khoảng 3 phút; bundle 84 MB |
 
-Phương pháp OOD được chọn qua thực nghiệm: **kNN-cosine trên SVD đạt AUROC 0.42 nên bị loại**; MSP đạt 0.89; energy đạt 0.91; energy kết hợp tỉ lệ phủ từ vựng đạt 0.96. Phương pháp cuối cùng **không cần dữ liệu OOD khi huấn luyện**.
+Phương pháp OOD được chọn qua thực nghiệm: **kNN-cosine trên SVD đạt AUROC 0.42 nên bị loại**; MSP đạt 0.88; energy đạt 0.91; energy kết hợp tỉ lệ phủ từ vựng đạt 0.96. Phương pháp cuối cùng **không cần dữ liệu OOD khi huấn luyện**.
 
 **Thí nghiệm chọn cấu hình** (`python -m classops.experiments --sample 40000`). Có 8 run trong MLflow, experiment `classops`. Mỗi run train trên 40.000 tin và đánh giá trên toàn bộ tập test:
 
@@ -259,10 +259,10 @@ Phương pháp OOD được chọn qua thực nghiệm: **kNN-cosine trên SVD �
 
   | Service | RAM |
   |---|---|
-  | api | khoảng 0,9 GB khi đã nạp model |
-  | worker khi retrain | khoảng 2 GB |
-  | mlflow | 0,7 GB |
-  | Các service còn lại | dưới 0,3 GB mỗi service |
+  | api | khoảng 0,7 GB khi đã nạp model |
+  | worker | khoảng 1,3 GB khi rảnh, 2,2 GB khi retrain |
+  | mlflow | khoảng 1,1 GB |
+  | Các service còn lại | dưới 0,25 GB mỗi service |
 
 - **Không tốn phí dịch vụ ngoài:** không GPU, không bản quyền phần mềm, không gọi API trả tiền.
 - **Chi phí vận hành:** khoảng 2 giờ/tuần của kỹ sư MLOps (giả định ở phần A).
@@ -295,7 +295,7 @@ Phương pháp OOD được chọn qua thực nghiệm: **kNN-cosine trên SVD �
 ├─ monitoring/            prometheus.yml, alerts.yml, alertmanager.yml, grafana/
 ├─ scripts/               simulate_traffic.py, build_dashboards.py, export_openapi.py
 ├─ config/routing.json    bảng kênh → phòng ban (cấu hình, không phải ML)
-├─ docs/                  phần A, E, hướng dẫn vận hành, kịch bản demo, openapi.json
+├─ docs/                  tài liệu phần A–F, hướng dẫn vận hành, kịch bản demo, openapi.json
 ├─ Dockerfile, docker-compose.yml, requirements*.txt, pyproject.toml
 └─ README.md, ARCHITECTURE.md, CONTRIBUTING.md
 ```

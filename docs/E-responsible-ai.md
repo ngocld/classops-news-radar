@@ -4,6 +4,28 @@
 > **Dữ liệu:** test AG News, 7.600 tin. **Cách tái lập số liệu:** chạy `python -m classops.train`, kết quả ghi vào `reports/metrics.json` và `reports/figures/`.
 > Các số liệu dưới đây là số đo thật, trừ khi có ghi "giả định".
 
+> **Đọc file này để nắm:** model có công bằng giữa các loại tin không, vì sao một tin được gửi cho ai, dữ liệu cá nhân được bảo vệ thế nào, và hệ thống ảnh hưởng ra sao đến con người.
+
+### Đề yêu cầu gì và đã làm ở đâu
+
+| Yêu cầu của đề (phần E) | Đã làm | Mục | Slide |
+|---|---|---|---|
+| Fairness analysis và bias detection | Accuracy theo vùng địa lý, độ dài, tên hãng tin; kiểm tra phản thực tế đổi tên quốc gia; phát hiện học lối tắt; rủi ro vòng phản hồi | §1 | 21 (và 12) |
+| Model explainability (SHAP, LIME hoặc tương đương) | LIME tự cài; đóng góp tuyến tính chính xác; tin huấn luyện gần nhất; có trong API `/explain` và giao diện | §2 | 22 |
+| Data privacy considerations | Che PII trước khi ghi log, giả danh hóa ID, tự xóa sau 90 ngày, bảo mật truy cập | §3 | 23 |
+| Ethical implications | Việc làm, bỏ lỡ tin, bong bóng thông tin, quá tin vào máy, minh bạch, lạm dụng, trách nhiệm | §4 | 23 |
+| *(Bổ sung)* Model card | Mục đích, giới hạn sử dụng, chỉ số, hạn chế | §5 | – |
+
+### Tóm tắt trong 1 phút
+
+- **Công bằng:** bài toán không có thuộc tính nhạy cảm kiểu giới tính hay tuổi, nên tác hại cần đo là **chất lượng phục vụ không đều** giữa các loại tin.
+  - Tin châu Á thấp hơn ~2 điểm (90,0% so với 91,9% châu Âu và 92,3% Mỹ). Đây là nhóm quan trọng nhất với Sen Vàng vì doanh nghiệp xuất khẩu sang châu Á.
+  - Tin ngắn thấp hơn ~5 điểm.
+  - Đổi tên quốc gia trong câu không làm đổi kênh; tên hãng tin không còn ảnh hưởng (chênh 0,03 điểm).
+- **Giải thích:** 3 cách bổ sung cho nhau: LIME (khớp model ở R² 0,87), đóng góp chính xác của từng từ (vì model tuyến tính), và tin huấn luyện giống nhất.
+- **Riêng tư:** che email, điện thoại, số thẻ, CCCD trước khi ghi log; băm ID nhân viên; tự xóa sau 90 ngày.
+- **Đạo đức:** con người luôn là người quyết định cuối: duyệt nhãn, quyết định promote, thấy độ tin cậy và lời giải thích của mọi tin.
+
 ## 1. Phân tích công bằng và phát hiện thiên lệch (Fairness & Bias)
 
 ### 1.1. Vì sao lại là công bằng "theo vùng địa lý"?
@@ -120,17 +142,17 @@ Mỗi dự đoán có thể được giải thích theo 3 cách. Gọi `POST /pr
 | **Đóng góp tuyến tính chính xác** | "Mỗi n-gram cộng bao nhiêu vào logit?" | Với Logistic Regression: đóng góp = x_j · w_kj. Kết quả chính xác, không phải xấp xỉ như SHAP hay LIME |
 | **Ví dụ gần nhất** | "Model đã thấy tin nào giống tin này?" | Cosine trong không gian SVD 64 chiều, so với 20.000 tin huấn luyện |
 
-**Ví dụ thật:** tin *"Nvidia posts record quarterly profit on AI chip demand…"* → Business (0.85).
+**Ví dụ thật** (model champion hiện tại): tin *"Nvidia posts record quarterly profit on AI chip demand. Shares rose 6% after the graphics chip maker reported revenue above analyst forecasts, driven by sales of processors to cloud providers."* → Business (0.90), Sci/Tech (0.10).
 
 - **LIME:**
 
   | Chiều | Từ (trọng số) |
   |---|---|
-  | Đẩy về Business | `profit` +0.140, `quarterly` +0.131, `sales` +0.128, `forecasts` +0.108 |
-  | Kéo về Sci/Tech | `processors` −0.146, `graphics` −0.081 |
+  | Đẩy về Business | `profit` +0.121, `sales` +0.121, `demand` +0.117, `forecasts` +0.113 |
+  | Kéo về Sci/Tech | `processors` −0.116, `revenue` −0.070 |
 
-  Mô hình LIME khớp với model ở R² = 0.89.
-- **Ví dụ gần nhất:** *"Heinz Quarterly Profit Meets Forecasts…"* (Business, độ tương đồng 0.88).
+  Mô hình LIME khớp với model ở R² = 0.87.
+- **Ví dụ gần nhất:** *"Guidant Profit Up on Defibrillator Sales…"* (Business, độ tương đồng 0.85).
 
 Cách giải thích này giúp người nhận hiểu vì sao tin có cả yếu tố kinh doanh lẫn công nghệ lại được gửi sang Ban Chiến lược. Nếu thấy chưa đúng, họ bấm "sai" để hệ thống học lại.
 
@@ -157,7 +179,7 @@ Thiết kế theo tinh thần **Nghị định 13/2023/NĐ-CP** và **Luật B�
 | Vấn đề | Phân tích | Cách hệ thống xử lý |
 |---|---|---|
 | **Tự động hóa thay việc của con người** | Công việc của chuyên viên truyền thông giảm từ 4 giờ xuống khoảng 30 phút mỗi ngày | Vai trò chuyển sang **người duyệt và người dạy model**. Phần thời gian còn lại dành cho phân tích và tóm tắt có giá trị cao hơn. Đề xuất đào tạo lại kỹ năng cho vị trí này |
-| **Bỏ lỡ tin quan trọng do lọc sai** | Tin hợp lệ bị gắn OOD (4.7%) hoặc bị gửi sai kênh (4.0% trên phần tự động) thì không đến được đúng người | Tin OOD được **lưu lại, không xóa**, và có thể kiểm tra mẫu. Cảnh báo `HighOODRate` và `ModelQualityDegraded` bật khi các tỉ lệ này vượt ngưỡng |
+| **Bỏ lỡ tin quan trọng do lọc sai** | Tin hợp lệ bị gắn OOD (4.7%) hoặc bị gửi sai kênh (3.8% trên phần tự động) thì không đến được đúng người | Tin OOD được **lưu lại, không xóa**, và có thể kiểm tra mẫu. Cảnh báo `HighOODRate` và `ModelQualityDegraded` bật khi các tỉ lệ này vượt ngưỡng |
 | **Bong bóng thông tin** | Mỗi phòng chỉ nhận tin trong kênh của mình nên có thể mất góc nhìn toàn cảnh | Tin mơ hồ được gửi tới 2 kênh. Có thể thêm bản tin tổng hợp hằng tuần cho lãnh đạo (đề xuất) |
 | **Quá tin vào máy (automation bias)** | Người nhận coi kết quả của model là chắc chắn | Hiển thị độ tin cậy, gắn cờ "chưa chắc", kèm lời giải thích; phần A ghi rõ hệ thống chỉ phân loại, không ra quyết định kinh doanh |
 | **Minh bạch** | Người dùng cần biết tin được chọn bởi máy | Mỗi tin có `model_version` và lời giải thích; dashboard KPI công khai tỉ lệ gửi nhầm |
@@ -174,3 +196,16 @@ Thiết kế theo tinh thần **Nghị định 13/2023/NĐ-CP** và **Luật B�
 | **Chỉ số** | Macro-F1 0.919; F1 theo kênh: World 0.919 / Sports 0.970 / Business 0.886 / Sci/Tech 0.901; ECE 0.012; OOD AUROC 0.962; p95 27 ms |
 | **Hạn chế đã biết** | Kém hơn với tin châu Á (−2 điểm) và tin ngắn (−5 điểm); dữ liệu năm 2004 nên thiếu chủ đề mới (AI tạo sinh, crypto…); chỉ chặn được 76% tin OOD; nhánh cấp 2 đạt F1 0.82 |
 | **Theo dõi** | Drift qua PSI; phản hồi theo kênh; accuracy theo vùng sau mỗi lần retrain |
+
+## 6. Câu hỏi hội đồng có thể hỏi
+
+| Câu hỏi | Ý trả lời |
+|---|---|
+| Không có giới tính, tuổi, thì fairness ở đây là gì? | Tác hại là **chất lượng phục vụ không đều**: tin về một khu vực bị phân loại kém hơn thì phòng ban phụ trách khu vực đó nhận thiếu hoặc nhận nhầm tin. |
+| Vùng địa lý được xác định thế nào? | Bằng danh sách tên quốc gia và thành phố xuất hiện trong tin. Đây là xấp xỉ, đủ để phát hiện chênh lệch; muốn chính xác hơn thì dùng nhận dạng thực thể (NER). |
+| Châu Mỹ (trừ Mỹ) thấp nhất (86,8%), sao lại nhấn châu Á? | Nhóm đó chỉ có 159 tin nên sai số lớn. Châu Á có 738 tin và là thị trường quan trọng với Sen Vàng. |
+| Vì sao không dùng thư viện SHAP? | Với model tuyến tính, đóng góp tính chính xác được (TF-IDF × trọng số), và SHAP cho model tuyến tính cũng cho kết quả gần như vậy. LIME dùng như cách kiểm chứng độc lập. |
+| LIME tự cài có đáng tin không? | Có kiểm tra độ khớp: R² 0,87 với ví dụ Nvidia. Có unit test kiểm tra cấu trúc kết quả. |
+| Che PII bằng regex có sót không? | Có thể, ví dụ tên người. Tin tức chủ yếu chứa tên người của công chúng, và log chỉ giữ 90 ngày. Nâng cấp: thêm NER để che tên. |
+| Vòng phản hồi có làm thiên lệch nặng thêm không? | Có rủi ro: phòng nào bấm nhiều thì kênh đó được học nhiều. Giảm bằng reviewer xác nhận nhãn, gate trên tập test cố định, và theo dõi accuracy theo vùng sau mỗi lần retrain (§1.5). |
+
