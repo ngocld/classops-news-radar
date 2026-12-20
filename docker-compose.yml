@@ -1,0 +1,154 @@
+name: classops
+
+# ClassOps – 9 services in 3 zones:
+#   Serving       : api, redis, postgres
+#   Learning      : worker (Prefect flows), prefect (orchestrator UI/API), mlflow (tracking + registry)
+#   Observability : prometheus, alertmanager, grafana
+# Usage: cp .env.example .env && docker compose up -d --build
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-classops}:${POSTGRES_PASSWORD:-classops}@postgres:5432/${POSTGRES_DB:-classops}
+  REDIS_URL: redis://redis:6379/0
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  PREFECT_API_URL: http://prefect:4200/api
+  ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me}
+  PII_SALT: ${PII_SALT:-change-me-too}
+  TRAIN_SAMPLE: ${TRAIN_SAMPLE:-0}
+  RETRAIN_MIN_LABELS: ${RETRAIN_MIN_LABELS:-20}
+  PSI_THRESHOLD: ${PSI_THRESHOLD:-0.2}
+  DRIFT_INTERVAL_S: ${DRIFT_INTERVAL_S:-120}
+  DRIFT_WINDOW: ${DRIFT_WINDOW:-500}
+  RETENTION_DAYS: ${RETENTION_DAYS:-90}
+
+services:
+  # ----------------------------------------------------------------- serving
+  api:
+    build: { context: ., target: runtime }
+    image: classops:latest
+    environment:
+      <<: *app-env
+      MODEL_RELOAD_S: "30"
+    ports: ["${API_PORT:-8000}:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      mlflow: { condition: service_healthy }
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-classops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-classops}
+      POSTGRES_DB: ${POSTGRES_DB:-classops}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # ----------------------------------------------------------------- learning
+  worker:
+    image: classops:latest
+    build: { context: ., target: runtime }
+    command: ["python", "-m", "classops.flows.serve"]
+    environment:
+      <<: *app-env
+    volumes:
+      - ./data:/app/data
+      - reports:/app/reports
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9101/metrics', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      postgres: { condition: service_healthy }
+      mlflow: { condition: service_healthy }
+      prefect: { condition: service_healthy }
+    restart: unless-stopped
+
+  prefect:
+    image: prefecthq/prefect:3-python3.12
+    command: ["prefect", "server", "start", "--host", "0.0.0.0", "--port", "4200"]
+    environment:
+      PREFECT_UI_API_URL: http://localhost:${PREFECT_PORT:-4200}/api
+    ports: ["${PREFECT_PORT:-4200}:4200"]
+    volumes: ["prefect-data:/root/.prefect"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4200/api/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.22.0
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts --serve-artifacts
+    ports: ["${MLFLOW_PORT:-5001}:5000"]
+    volumes: ["mlflow-data:/mlflow"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # ----------------------------------------------------------------- observability
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["${PROMETHEUS_PORT:-9090}:9090"]
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    volumes: ["./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
+    ports: ["${ALERTMANAGER_PORT:-9093}:9093"]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/model-health.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["${GRAFANA_PORT:-3000}:3000"]
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  mlflow-data:
+  prefect-data:
+  prometheus-data:
+  grafana-data:
+  reports:

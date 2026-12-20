@@ -1,0 +1,205 @@
+{
+  "accuracy": 0.9193,
+  "macro_f1": 0.9192,
+  "f1_world": 0.9194,
+  "f1_sports": 0.9703,
+  "f1_business": 0.8864,
+  "f1_sci_tech": 0.9008,
+  "min_class_f1": 0.8864,
+  "ece": 0.0117,
+  "confusion": [
+    [
+      1723,
+      49,
+      83,
+      45
+    ],
+    [
+      18,
+      1863,
+      11,
+      8
+    ],
+    [
+      60,
+      13,
+      1681,
+      146
+    ],
+    [
+      47,
+      15,
+      118,
+      1720
+    ]
+  ],
+  "routing": {
+    "t_auto": 0.7883,
+    "auto_coverage": 0.8591,
+    "auto_accuracy": 0.9622,
+    "misroute_rate_auto": 0.0378,
+    "curve": [
+      {
+        "coverage": 0.5,
+        "accuracy": 0.9887,
+        "threshold": 0.9788
+      },
+      {
+        "coverage": 0.6,
+        "accuracy": 0.9836,
+        "threshold": 0.9629
+      },
+      {
+        "coverage": 0.7,
+        "accuracy": 0.9782,
+        "threshold": 0.9313
+      },
+      {
+        "coverage": 0.8,
+        "accuracy": 0.9696,
+        "threshold": 0.8601
+      },
+      {
+        "coverage": 0.85,
+        "accuracy": 0.9625,
+        "threshold": 0.8017
+      },
+      {
+        "coverage": 0.9,
+        "accuracy": 0.9542,
+        "threshold": 0.7083
+      },
+      {
+        "coverage": 1.0,
+        "accuracy": 0.9193,
+        "threshold": 0.2942
+      }
+    ]
+  },
+  "latency_p50_ms": 23.9,
+  "latency_p95_ms": 27.01,
+  "ood": {
+    "ood_auroc": 0.962,
+    "ood_detect_rate": 0.7631,
+    "ood_false_flag_rate": 0.0466,
+    "ood_detect_by_group": {
+      "alt.atheism": 0.728,
+      "misc.forsale": 0.756,
+      "rec.autos": 0.754,
+      "rec.motorcycles": 0.765,
+      "soc.religion.christian": 0.814,
+      "talk.religion.misc": 0.747
+    }
+  },
+  "level2_macro_f1": 0.8213,
+  "fairness": {
+    "region": {
+      "slices": [
+        {
+          "slice": "Africa",
+          "n": 139,
+          "accuracy": 0.9353,
+          "macro_f1": 0.8631
+        },
+        {
+          "slice": "Americas (non-US)",
+          "n": 159,
+          "accuracy": 0.8679,
+          "macro_f1": 0.8564
+        },
+        {
+          "slice": "Asia",
+          "n": 738,
+          "accuracy": 0.8997,
+          "macro_f1": 0.8953
+        },
+        {
+          "slice": "Europe",
+          "n": 737,
+          "accuracy": 0.9186,
+          "macro_f1": 0.9172
+        },
+        {
+          "slice": "Middle East",
+          "n": 544,
+          "accuracy": 0.9724,
+          "macro_f1": 0.846
+        },
+        {
+          "slice": "No region",
+          "n": 4460,
+          "accuracy": 0.9168,
+          "macro_f1": 0.9052
+        },
+        {
+          "slice": "United States",
+          "n": 823,
+          "accuracy": 0.9235,
+          "macro_f1": 0.9176
+        }
+      ],
+      "max_gap": 0.1045
+    },
+    "length": {
+      "slices": [
+        {
+          "slice": "long (>280)",
+          "n": 1300,
+          "accuracy": 0.9238,
+          "macro_f1": 0.9273
+        },
+        {
+          "slice": "medium (180-280)",
+          "n": 5098,
+          "accuracy": 0.9284,
+          "macro_f1": 0.9275
+        },
+        {
+          "slice": "short (<180)",
+          "n": 1202,
+          "accuracy": 0.876,
+          "macro_f1": 0.8642
+        }
+      ],
+      "max_gap": 0.0524
+    },
+    "source_tag": {
+      "slices": [
+        {
+          "slice": "has agency tag",
+          "n": 1817,
+          "accuracy": 0.9191,
+          "macro_f1": 0.9164
+        },
+        {
+          "slice": "no agency tag",
+          "n": 5783,
+          "accuracy": 0.9194,
+          "macro_f1": 0.9189
+        }
+      ],
+      "max_gap": 0.0003
+    }
+  },
+  "n_feedback_labels": 0,
+  "data": {
+    "rows": 113146,
+    "chars_mean": 228.2,
+    "chars_p95": 311.0,
+    "duplicates": 0,
+    "label_share": {
+      "World": 0.2504,
+      "Sports": 0.2515,
+      "Business": 0.2506,
+      "Sci/Tech": 0.2474
+    },
+    "dedupe": {
+      "rows_before": 113933,
+      "removed_conflicting": 115,
+      "removed_duplicates": 601,
+      "removed_test_overlap": 71,
+      "rows_after": 113146,
+      "held_out_stream": 6067
+    }
+  }
+}

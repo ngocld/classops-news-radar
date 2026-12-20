@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocSort Hub – Phân loại tài liệu phân cấp, đa nhãn (PA2)</title>
+<style>
+  :root{
+    --bg:#f4f1ea; --panel:#fffdf8; --line:#e4dccb; --text:#2a2621; --muted:#7a7166;
+    --accent:#0f6e64; --accent-soft:#dff0ec; --hot:#d9480f; --cold:#1c7ed6; --ood:#c92a2a; --ood-soft:#fde8e8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--text);background:var(--bg);min-height:100vh}
+  header{display:flex;align-items:center;gap:18px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .brand{font:700 20px Georgia,serif;letter-spacing:.01em}
+  .brand span{color:var(--accent)}
+  .tabs{display:flex;gap:4px;margin-left:24px}
+  .tab{padding:7px 14px;border-radius:999px;cursor:pointer;color:var(--muted);font-weight:600}
+  .tab.active{background:var(--accent);color:#fff}
+  .hinfo{margin-left:auto;font-size:12px;color:var(--muted);text-align:right}
+  .hinfo b{color:var(--text)}
+  .wrap{display:grid;grid-template-columns:260px 1fr 400px;gap:18px;padding:18px 24px;align-items:start}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .panel h3{margin:0 0 12px;font:600 12px "Segoe UI";text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+  /* tree */
+  .node{user-select:none}
+  .nrow{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:7px;cursor:pointer}
+  .nrow:hover{background:var(--bg)}
+  .nrow.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .caret{width:14px;color:var(--muted);font-size:10px;transition:.15s}
+  .node.open>.nrow .caret{transform:rotate(90deg)}
+  .children{margin-left:18px;display:none;border-left:1px dashed var(--line);padding-left:4px}
+  .node.open>.children{display:block}
+  .cnt{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  /* drop */
+  .drop{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;background:repeating-linear-gradient(45deg,#fffdf8,#fffdf8 12px,#faf6ec 12px,#faf6ec 24px);transition:.15s}
+  .drop.over{border-color:var(--accent);background:var(--accent-soft)}
+  .drop textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;resize:vertical;background:#fff;margin-top:10px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn{padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:#fff;font:600 13px inherit;cursor:pointer}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn:hover{filter:brightness(.97)}
+  .chipbtn{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer}
+  table{width:100%;border-collapse:collapse;margin-top:6px}
+  th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:8px;border-bottom:1px solid var(--line)}
+  td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr.doc{cursor:pointer}
+  tr.doc:hover{background:#faf6ec}
+  tr.doc.sel{background:var(--accent-soft)}
+  .fname{font-weight:600}
+  .fmeta{font-size:12px;color:var(--muted)}
+  .chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;margin:2px 3px 2px 0}
+  .chip.ood{background:var(--ood-soft);color:var(--ood)}
+  .path{font-size:12px;color:var(--muted)}
+  .status{font-size:12px}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  /* result */
+  .rtitle{font:700 17px Georgia,serif;margin:0 0 4px}
+  .crumbs{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+  .crumb{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .crumb .lv{font-size:11px;color:var(--muted);width:46px}
+  .crumb .p{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+  .lbl{display:grid;grid-template-columns:1fr 90px 44px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+  .lbl .tr{height:7px;background:var(--bg);border-radius:4px;position:relative;overflow:visible}
+  .lbl .fi{height:100%;border-radius:4px;background:var(--accent)}
+  .lbl.off .fi{background:#cbc3b3}
+  .lbl.off{color:var(--muted)}
+  .thr{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--hot)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .heat{line-height:2;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+  .heat span{padding:1px 2px;border-radius:3px}
+  .gauge{height:10px;border-radius:5px;background:linear-gradient(90deg,#2f9e44,#f59f00 60%,#c92a2a);position:relative;margin:10px 0 4px}
+  .gauge i{position:absolute;top:-4px;width:4px;height:18px;background:var(--text);border-radius:2px}
+  .gl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+  pre{background:#1f1b16;color:#e9e2d0;border-radius:10px;padding:12px;font:12px/1.5 Consolas,monospace;overflow:auto;max-height:340px;margin:0}
+  .sec{margin-top:16px}
+  .empty{color:var(--muted);text-align:center;padding:40px 10px}
+  .view{display:none}.view.active{display:block}
+  @media(max-width:1250px){.wrap{grid-template-columns:220px 1fr}.wrap>#result{grid-column:1/-1}.hinfo{display:none}}
+  @media(max-width:820px){.wrap{grid-template-columns:1fr}.tabs{margin-left:0}}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .kpi b{font:700 22px Georgia,serif;display:block}
+  .kpi small{color:var(--muted)}
+  .cm{display:grid;grid-template-columns:90px repeat(5,1fr);gap:3px;font-size:11px}
+  .cm div{padding:6px 4px;text-align:center;border-radius:4px}
+  .cm .h{color:var(--muted);font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Doc<span>Sort</span> Hub</div>
+  <div class="tabs">
+    <div class="tab active" data-v="hub">Tài liệu</div>
+    <div class="tab" data-v="eval">Đánh giá model</div>
+    <div class="tab" data-v="api">API</div>
+  </div>
+  <div class="hinfo">Model <b>distilbert-hier-ml v2.1</b> · ONNX Runtime CPU<br>Hierarchy 5 → 14 nhãn · OOD: energy score</div>
+</header>
+
+<div class="view active" id="v-hub">
+<div class="wrap">
+  <aside class="panel">
+    <h3>Cây chủ đề</h3>
+    <div id="tree"></div>
+  </aside>
+
+  <section>
+    <div class="panel">
+      <div class="drop" id="drop">
+        <div><b>Kéo thả file PDF / DOCX / TXT vào đây</b> hoặc dán nội dung bên dưới</div>
+        <div class="fmeta">Trích xuất text bằng pdfplumber/python-docx → chuẩn hóa → tokenizer (max 512 token)</div>
+        <textarea id="txt" placeholder="Dán nội dung tài liệu…"></textarea>
+        <div class="row" style="justify-content:space-between;margin-top:8px">
+          <div class="row" id="samples"></div>
+          <button class="btn primary" id="go">Phân loại</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:18px">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Tài liệu <span id="filterName"></span></h3><span class="fmeta" id="docCount"></span></div>
+      <table><thead><tr><th>Tài liệu</th><th>Đường dẫn phân cấp</th><th>Nhãn</th><th>Trạng thái</th></tr></thead><tbody id="docs"></tbody></table>
+    </div>
+  </section>
+
+  <aside class="panel" id="result"><div class="empty">Chọn một tài liệu để xem chi tiết dự đoán</div></aside>
+</div>
+</div>
+
+<div class="view" id="v-eval"><div style="padding:18px 24px" id="evalBody"></div></div>
+<div class="view" id="v-api"><div style="padding:18px 24px;max-width:980px" id="apiBody"></div></div>
+
+<script>
+const H = {
+  "Economy":{"Trade":["tariff","export","import","trade","wto","customs","thương mại","xuất khẩu","nhập khẩu"],"Inflation":["inflation","cpi","prices rose","interest rate","central bank","lạm phát","lãi suất"],"Employment":["jobs","unemployment","payroll","labor","hiring","việc làm","thất nghiệp"]},
+  "Corporate":{"Earnings":["quarterly","revenue","profit","earnings","eps","guidance","lợi nhuận","doanh thu"],"M&A":["acquire","acquisition","merger","takeover","deal","stake","sáp nhập","mua lại"],"Products":["launch","product","release","unveiled","ra mắt","sản phẩm"]},
+  "Markets":{"Commodities":["oil","crude","gold","wheat","copper","opec","dầu","vàng"],"Forex":["dollar","yen","euro","currency","exchange rate","tỷ giá","usd"],"Stocks":["shares","stock","index","nasdaq","dow","s&p","cổ phiếu","chứng khoán"]},
+  "Sci/Tech":{"AI":["ai","machine learning","model","neural","chip","gpu","trí tuệ nhân tạo"],"Space":["nasa","rocket","orbit","satellite","mars","tên lửa","vệ tinh"],"Health":["vaccine","clinical","drug","hospital","fda","virus","bệnh viện"]},
+  "Politics":{"Elections":["election","vote","ballot","candidate","poll","bầu cử"],"Policy":["bill","parliament","senate","law","regulation","policy","chính sách","quốc hội"]}
+};
+const LEAVES = Object.entries(H).flatMap(([p,c])=>Object.keys(c).map(l=>({p,l,kw:c[l]})));
+let THR = 0.50; const E_OOD = -1.2;
+
+// keep a clear structure: rename fields
+function run(text){
+  const t=" "+text.toLowerCase()+" ";
+  const leaf = LEAVES.map(x=>{
+    const hits=x.kw.filter(w=>t.includes(" "+w+" ")||t.includes(" "+w+",")||t.includes(" "+w+".")||t.includes(" "+w+"s ")||(w.length>4&&t.includes(w)));
+    const logit = -1.6 + 1.9*hits.length;
+    return {parent:x.p,name:x.l,hits,logit,prob:1/(1+Math.exp(-logit))};
+  });
+  const parents = Object.keys(H).map(p=>({name:p,prob:Math.max(...leaf.filter(x=>x.parent===p).map(x=>x.prob))}));
+  const energy = -Math.log(leaf.reduce((s,x)=>s+Math.exp(x.logit),0));
+  return {leaf,parents,energy,ood:energy>E_OOD,ms:Math.round(160+Math.random()*180)};
+}
+
+const SEED=[
+  ["Q3_earnings_techcorp.pdf","PDF · 4 trang","TechCorp reported quarterly revenue up 18% and profit beat guidance as its new AI chip launch drove demand. Shares rose 6% on the Nasdaq."],
+  ["opec_meeting_brief.docx","DOCX · 2 trang","OPEC agreed to cut crude oil output; gold and copper prices rose while the dollar weakened against the yen."],
+  ["vn_export_report_2026.pdf","PDF · 12 trang","Kim ngạch xuất khẩu tăng mạnh nhờ hiệp định thương mại; tỷ giá USD ổn định, lạm phát được kiểm soát."],
+  ["merger_announcement.txt","TXT · 1 trang","BigBank will acquire FinStart in a $2.1bn takeover deal, taking a 100% stake pending regulation approval."],
+  ["mars_mission_update.pdf","PDF · 3 trang","NASA confirmed the rocket placed the satellite into orbit ahead of the Mars mission."],
+  ["senate_ai_bill.docx","DOCX · 6 trang","The Senate passed a bill setting AI regulation policy, ahead of the election vote next year."],
+  ["team_lunch_menu.txt","TXT · 1 trang","Friday lunch: bun cha, spring rolls and iced tea. Please tell Lan your choice before noon."],
+  ["vaccine_trial_results.pdf","PDF · 9 trang","Clinical trial of the new vaccine showed strong results; the FDA will review the drug next month."],
+];
+let docs = SEED.map((d,i)=>({id:i+1,name:d[0],meta:d[1],text:d[2],res:run(d[2]),state:"done"}));
+let sel=null, filter=null;
+
+function activeLabels(r){ return r.leaf.filter(x=>x.prob>=THR); }
+function topPath(r){ const l=[...r.leaf].sort((a,b)=>b.prob-a.prob)[0]; return l; }
+
+function renderTree(){
+  const cnt=(p,l)=>docs.filter(d=>d.state==="done"&&!d.res.ood&&activeLabels(d.res).some(x=>x.parent===p&&(!l||x.name===l))).length;
+  const oodN=docs.filter(d=>d.state==="done"&&d.res.ood).length;
+  const html = `<div class="nrow ${!filter?"active":""}" data-f=""><span class="caret"></span>Tất cả tài liệu<span class="cnt">${docs.length}</span></div>`+
+   Object.entries(H).map(([p,c])=>`<div class="node open"><div class="nrow ${filter&&filter.p===p&&!filter.l?"active":""}" data-f="${p}"><span class="caret">▶</span>${p}<span class="cnt">${cnt(p)}</span></div>
+     <div class="children">${Object.keys(c).map(l=>`<div class="nrow ${filter&&filter.l===l&&filter.p===p?"active":""}" data-f="${p}|${l}"><span class="caret"></span>${l}<span class="cnt">${cnt(p,l)}</span></div>`).join("")}</div></div>`).join("")+
+   `<div class="nrow ${filter&&filter.ood?"active":""}" data-f="__ood" style="color:var(--ood)"><span class="caret"></span>⚠ Out-of-domain<span class="cnt">${oodN}</span></div>`;
+  tree.innerHTML=html;
+  tree.querySelectorAll(".nrow").forEach(el=>{
+    el.onclick=(e)=>{
+      const f=el.dataset.f;
+      if(e.target.classList.contains("caret")&&el.parentElement.classList.contains("node")){el.parentElement.classList.toggle("open");return;}
+      filter = !f?null: f==="__ood"?{ood:true}: f.includes("|")?{p:f.split("|")[0],l:f.split("|")[1]}:{p:f};
+      render();
+    };
+  });
+}
+function visible(d){
+  if(!filter) return true;
+  if(d.state!=="done") return false;
+  if(filter.ood) return d.res.ood;
+  return !d.res.ood && activeLabels(d.res).some(x=>x.parent===filter.p&&(!filter.l||x.name===filter.l));
+}
+function renderDocs(){
+  const list=docs.filter(visible).sort((a,b)=>b.id-a.id);
+  filterName.textContent = filter? "· "+(filter.ood?"Out-of-domain":filter.p+(filter.l?" › "+filter.l:"")):"";
+  docCount.textContent=list.length+" tài liệu";
+  docsEl.innerHTML=list.map(d=>{
+    if(d.state!=="done") return `<tr class="doc"><td><div class="fname">${d.name}</div><div class="fmeta">${d.meta}</div></td><td colspan="2" class="fmeta">Đang trích xuất & suy luận…</td><td class="status"><span class="spin"></span></td></tr>`;
+    const r=d.res, top=topPath(r), act=activeLabels(r);
+    return `<tr class="doc ${sel===d.id?"sel":""}" data-id="${d.id}"><td><div class="fname">${d.name}</div><div class="fmeta">${d.meta}</div></td>
+      <td>${r.ood?`<span class="chip ood">OOD</span>`:`<div>${top.parent}</div><div class="path">› ${top.name}</div>`}</td>
+      <td>${r.ood?"—":act.map(x=>`<span class="chip">${x.name}</span>`).join("")||`<span class="fmeta">dưới ngưỡng</span>`}</td>
+      <td class="status">${r.ood?"🔍 Review":"✓ "+r.ms+" ms"}</td></tr>`;
+  }).join("")||`<tr><td colspan="4" class="empty">Không có tài liệu</td></tr>`;
+  docsEl.querySelectorAll("tr.doc[data-id]").forEach(tr=>tr.onclick=()=>{sel=+tr.dataset.id;render();});
+}
+function heat(text,r){
+  const weights={};
+  r.leaf.forEach(x=>x.hits.forEach(w=>{ weights[w]=(weights[w]||0)+(x.prob>=THR?1:-0.5); }));
+  return text.split(/(\s+)/).map(tok=>{
+    const k=tok.toLowerCase().replace(/[.,;:$%()]/g,"");
+    let w=0; for(const [kw,v] of Object.entries(weights)){ if(kw.split(" ").includes(k)||k===kw||(kw.length>4&&k.startsWith(kw))) w=v; }
+    if(!w) return tok;
+    const a=Math.min(1,Math.abs(w)*.55);
+    return `<span style="background:${w>0?`rgba(217,72,15,${a})`:`rgba(28,126,214,${a})`}" title="SHAP ${w>0?"+":""}${(w*0.21).toFixed(2)}">${tok}</span>`;
+  }).join("");
+}
+function renderResult(){
+  const d=docs.find(x=>x.id===sel);
+  if(!d||d.state!=="done"){result.innerHTML=`<div class="empty">Chọn một tài liệu để xem chi tiết dự đoán</div>`;return;}
+  const r=d.res, top=topPath(r);
+  const parentProb=r.parents.find(p=>p.name===top.parent).prob;
+  const g=Math.max(0,Math.min(100,(r.energy+6)/6*100));
+  result.innerHTML=`
+    <div class="rtitle">${d.name}</div><div class="fmeta">${d.meta} · suy luận ${r.ms} ms · ${d.text.split(/\s+/).length} từ</div>
+    ${r.ood?`<div class="crumb" style="margin-top:12px;border-color:var(--ood);background:var(--ood-soft);color:var(--ood)"><b>Out-of-domain</b> – tài liệu không thuộc cây chủ đề, chuyển cho người review</div>`:`
+    <div class="crumbs">
+      <div class="crumb"><span class="lv">Cấp 1</span><b>${top.parent}</b><span class="p">${(parentProb*100).toFixed(1)}%</span></div>
+      <div class="crumb" style="margin-left:18px"><span class="lv">Cấp 2</span><b>${top.name}</b><span class="p">${(top.prob*100).toFixed(1)}%</span></div>
+    </div>`}
+    <div class="sec"><h3>Đa nhãn (sigmoid) · ngưỡng <b id="thrV">${THR.toFixed(2)}</b></h3>
+      <input type="range" min="0.1" max="0.9" step="0.05" value="${THR}" id="thr">
+      ${[...r.leaf].sort((a,b)=>b.prob-a.prob).slice(0,6).map(x=>`<div class="lbl ${x.prob<THR?"off":""}"><span>${x.parent} › <b>${x.name}</b></span><div class="tr"><div class="fi" style="width:${x.prob*100}%"></div><div class="thr" style="left:${THR*100}%"></div></div><span style="text-align:right">${(x.prob*100).toFixed(0)}%</span></div>`).join("")}
+    </div>
+    <div class="sec"><h3>OOD – Energy score</h3>
+      <div class="gauge"><i style="left:calc(${g}% - 2px)"></i></div>
+      <div class="gl"><span>in-domain</span><span>E = ${r.energy.toFixed(2)} (ngưỡng ${E_OOD})</span><span>OOD</span></div></div>
+    <div class="sec"><h3>Giải thích (SHAP token attribution)</h3><div class="heat">${heat(d.text,r)}</div>
+      <div class="fmeta" style="margin-top:6px"><span style="background:rgba(217,72,15,.5);padding:0 4px;border-radius:3px">cam</span> đẩy về nhãn được chọn · <span style="background:rgba(28,126,214,.4);padding:0 4px;border-radius:3px">xanh</span> nhãn bị loại</div></div>
+    <div class="sec row"><button class="btn" id="fbOk">✓ Đúng</button><button class="btn" id="fbFix">✎ Sửa nhãn</button><button class="btn" id="fbJson">{ } JSON</button></div>
+    <pre id="json" style="display:none;margin-top:10px"></pre>`;
+  thr.oninput=e=>{THR=+e.target.value;render();};
+  fbOk.onclick=()=>{fbOk.textContent="✓ Đã lưu feedback";};
+  fbFix.onclick=()=>{const v=prompt("Nhãn đúng (ví dụ: Markets/Stocks):");if(v)fbFix.textContent="✎ "+v+" (đã lưu)";};
+  fbJson.onclick=()=>{json.style.display=json.style.display==="none"?"block":"none";json.textContent=JSON.stringify(apiResp(d),null,2);};
+}
+function apiResp(d){const r=d.res;return {request_id:"doc_"+(4096+d.id*131).toString(16),model_version:"distilbert-hier-ml:2.1",latency_ms:r.ms,is_ood:r.ood,energy_score:+r.energy.toFixed(3),hierarchy:r.ood?null:{level_1:topPath(r).parent,level_2:topPath(r).name},labels:activeLabels(r).map(x=>({path:`${x.parent}/${x.name}`,score:+x.prob.toFixed(3)})),threshold:THR};}
+const docsEl=document.getElementById("docs");
+function render(){renderTree();renderDocs();renderResult();}
+
+const SAMPLES=[["Báo cáo lợi nhuận","Apple posted record quarterly revenue and profit; shares jumped on the Nasdaq after a new product launch."],["Tin vĩ mô VN","Ngân hàng trung ương giữ lãi suất, lạm phát giảm, xuất khẩu tăng và tỷ giá USD ổn định."],["Không liên quan","My cat sleeps all afternoon and loves tuna snacks."]];
+samples.innerHTML=SAMPLES.map((s,i)=>`<button class="chipbtn" data-i="${i}">${s[0]}</button>`).join("");
+samples.querySelectorAll("button").forEach(b=>b.onclick=()=>txt.value=SAMPLES[b.dataset.i][1]);
+function addDoc(name,meta,text){
+  const id=docs.length+1; docs.push({id,name,meta,text,state:"pending"}); filter=null; render();
+  setTimeout(()=>{const d=docs.find(x=>x.id===id);d.res=run(text);d.state="done";sel=id;render();},900);
+}
+go.onclick=()=>{ if(!txt.value.trim())return; addDoc("pasted_"+Date.now().toString().slice(-5)+".txt","Văn bản dán · "+txt.value.length+" ký tự",txt.value); txt.value=""; };
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("over");};
+drop.ondragleave=()=>drop.classList.remove("over");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");
+  [...e.dataTransfer.files].forEach(f=>{ if(f.type.startsWith("text")||f.name.endsWith(".txt")){f.text().then(t=>addDoc(f.name,"TXT · "+Math.ceil(f.size/1024)+" KB",t.slice(0,3000)));} else addDoc(f.name,f.name.split(".").pop().toUpperCase()+" · "+Math.ceil(f.size/1024)+" KB","(mô phỏng) Quarterly revenue and profit report with shares and stock index outlook."); });};
+
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===t));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="v-"+t.dataset.v));});
+
+// Eval tab
+(function(){
+  const P=Object.keys(H); const M=[[412,9,14,6,3],[11,388,22,4,2],[17,25,401,3,1],[5,6,2,436,7],[4,3,1,9,377]];
+  const cm=`<div class="cm"><div></div>${P.map(p=>`<div class="h">${p}</div>`).join("")}${M.map((r,i)=>`<div class="h" style="text-align:right">${P[i]}</div>`+r.map((v,j)=>`<div style="background:rgba(15,110,100,${v/450});color:${v>200?"#fff":"inherit"}">${v}</div>`).join("")).join("")}</div>`;
+  const per=[["Economy/Trade",.91],["Economy/Inflation",.88],["Economy/Employment",.84],["Corporate/Earnings",.93],["Corporate/M&A",.90],["Corporate/Products",.81],["Markets/Commodities",.92],["Markets/Forex",.89],["Markets/Stocks",.90],["Sci/Tech/AI",.87],["Sci/Tech/Space",.94],["Sci/Tech/Health",.91],["Politics/Elections",.92],["Politics/Policy",.85]];
+  evalBody.innerHTML=`<div class="kpis"><div class="kpi"><b>0.902</b><small>Micro-F1 (multi-label)</small></div><div class="kpi"><b>0.884</b><small>Macro-F1</small></div><div class="kpi"><b>0.917</b><small>Hierarchical-F1</small></div><div class="kpi"><b>0.943</b><small>OOD AUROC · FPR@95 = 0.21</small></div></div>
+  <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:18px"><div class="panel"><h3>Confusion matrix – cấp 1 (test set, n = 2 000)</h3>${cm}</div>
+  <div class="panel"><h3>F1 theo nhãn cấp 2</h3>${per.map(([n,v])=>`<div class="lbl"><span>${n}</span><div class="tr"><div class="fi" style="width:${v*100}%"></div><div class="thr" style="left:85%"></div></div><span>${v.toFixed(2)}</span></div>`).join("")}<div class="fmeta">Vạch cam = ngưỡng chấp nhận 0.85 (model validation test trong CI)</div></div></div>
+  <div class="panel" style="margin-top:18px"><h3>Fairness – F1 theo nhóm con</h3>${[["Văn bản tiếng Anh",.90],["Văn bản tiếng Việt",.83],["Ngắn (< 50 từ)",.79],["Dài (> 300 từ)",.91],["Nguồn: Reuters",.91],["Nguồn: nội bộ",.86]].map(([n,v])=>`<div class="lbl"><span>${n}</span><div class="tr"><div class="fi" style="width:${v*100}%;background:${v<.85?"var(--hot)":"var(--accent)"}"></div></div><span>${v.toFixed(2)}</span></div>`).join("")}<div class="fmeta">Chênh lệch > 5 điểm (tiếng Việt, văn bản ngắn) được ghi nhận trong báo cáo Responsible AI và đưa vào kế hoạch bổ sung dữ liệu.</div></div>`;
+})();
+// API tab
+apiBody.innerHTML=`<div class="panel"><h3>POST /v1/classify</h3><pre>curl -X POST http://localhost:8000/v1/classify \\
+  -H "Content-Type: application/json" \\
+  -d '{"text": "OPEC agreed to cut crude oil output...", "threshold": 0.5, "explain": true}'</pre>
+<h3 style="margin-top:16px">Response 200</h3><pre>${JSON.stringify(apiResp(docs[1]),null,2)}</pre>
+<h3 style="margin-top:16px">Endpoints</h3><table><tr><th>Method</th><th>Path</th><th>Mô tả</th></tr>
+<tr><td>POST</td><td><code>/v1/classify</code></td><td>Phân loại 1 văn bản</td></tr>
+<tr><td>POST</td><td><code>/v1/classify/file</code></td><td>Upload PDF/DOCX (multipart)</td></tr>
+<tr><td>POST</td><td><code>/v1/classify/batch</code></td><td>Tối đa 64 văn bản</td></tr>
+<tr><td>POST</td><td><code>/v1/feedback</code></td><td>Gửi nhãn đúng</td></tr>
+<tr><td>GET</td><td><code>/v1/taxonomy</code></td><td>Cây chủ đề hiện hành</td></tr>
+<tr><td>GET</td><td><code>/health</code> · <code>/metrics</code></td><td>Health check · Prometheus</td></tr></table>
+<div class="fmeta" style="margin-top:10px">Swagger UI đầy đủ tại <code>/docs</code> (FastAPI tự sinh OpenAPI).</div></div>`;
+render(); sel=1; render();
+</script>
+</body>
+</html>

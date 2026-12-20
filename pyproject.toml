@@ -1,0 +1,28 @@
+[project]
+name = "classops"
+version = "1.0.0"
+description = "Self-learning news classification and routing (DDM501 Topic 9)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-ra"
+markers = [
+  "data: data-quality tests on the real AG News files (skipped if missing)",
+  "model: validation tests on a trained model artefact (skipped if missing)",
+]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "ARG"]
+ignore = ["S101", "S311", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "ARG"]
+"scripts/**" = ["S", "E501"]

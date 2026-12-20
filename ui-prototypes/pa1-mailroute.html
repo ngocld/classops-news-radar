@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MailRoute – Định tuyến email tự động (PA1)</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#fff; --line:#e3e6ea; --text:#1d2330; --muted:#6b7380;
+    --accent:#2457d6; --accent-soft:#e8eefc; --warn:#b7791f; --warn-soft:#fdf3e1;
+    --bad:#c0392b; --bad-soft:#fbe9e7; --ok:#2f855a; --ok-soft:#e6f4ec;
+    --billing:#7c3aed; --tech:#0e7490; --sales:#c2410c; --hr:#be185d; --legal:#4d7c0f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--text);background:var(--bg);height:100vh;display:flex;flex-direction:column}
+  header{height:52px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:0 16px}
+  .logo{font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px}
+  .logo i{width:26px;height:26px;border-radius:7px;background:var(--accent);display:grid;place-items:center;color:#fff;font-style:normal;font-size:13px}
+  .search{flex:1;max-width:520px}
+  .search input{width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:inherit}
+  .model-pill{margin-left:auto;font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center}
+  .model-pill b{color:var(--text)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+  .app{flex:1;display:grid;grid-template-columns:220px 380px 1fr;min-height:0}
+  nav{background:var(--panel);border-right:1px solid var(--line);padding:12px 8px;overflow:auto}
+  .compose{width:100%;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:600 14px inherit;cursor:pointer;margin-bottom:12px}
+  .compose:hover{filter:brightness(1.08)}
+  .navsec{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 8px 6px}
+  .q{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:7px;cursor:pointer;color:var(--text)}
+  .q:hover{background:var(--bg)}
+  .q.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .q .sw{width:10px;height:10px;border-radius:3px}
+  .q .n{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .q.active .n{color:var(--accent)}
+  .list{border-right:1px solid var(--line);overflow:auto;background:var(--panel)}
+  .listhead{position:sticky;top:0;background:var(--panel);padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;z-index:1}
+  .listhead h2{margin:0;font-size:15px}
+  .listhead small{color:var(--muted)}
+  .mail{padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
+  .mail:hover{background:#fafbfc}
+  .mail.sel{background:var(--accent-soft)}
+  .mail.unread .from{font-weight:700}
+  .mail .row1{display:flex;justify-content:space-between;gap:8px}
+  .mail .from{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mail .time{font-size:12px;color:var(--muted);white-space:nowrap}
+  .mail .subj{font-weight:600;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mail .snip{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tags{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 7px;border-radius:999px;font-weight:600;border:1px solid currentColor;background:#fff}
+  .tag.flag{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+  .tag.ood{color:var(--bad);background:var(--bad-soft);border-color:transparent}
+  .tag.human{color:var(--ok);background:var(--ok-soft);border-color:transparent}
+  .detail{overflow:auto;padding:22px 28px}
+  .empty{color:var(--muted);text-align:center;margin-top:120px}
+  .dhead h1{font-size:20px;margin:0 0 6px}
+  .meta{color:var(--muted);font-size:13px}
+  .body{margin:18px 0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;white-space:pre-wrap}
+  .body mark{background:#fff1a8;border-radius:3px;padding:0 2px}
+  .body mark.neg{background:#dbeafe}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+  .card h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .decision{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .decision .big{font-size:18px;font-weight:700}
+  .bar{display:grid;grid-template-columns:110px 1fr 46px;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+  .bar .track{height:8px;background:var(--bg);border-radius:4px;overflow:hidden}
+  .bar .fill{height:100%;border-radius:4px}
+  .bar .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  button.b{padding:7px 12px;border-radius:7px;border:1px solid var(--line);background:#fff;font:inherit;cursor:pointer}
+  button.b:hover{background:var(--bg)}
+  button.b.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  select{padding:6px 8px;border-radius:7px;border:1px solid var(--line);font:inherit}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
+  .kv span:nth-child(odd){color:var(--muted)}
+  code{font-family:Consolas,monospace;font-size:12px;background:var(--bg);padding:1px 5px;border-radius:4px}
+  .modal{position:fixed;inset:0;background:rgba(20,25,35,.45);display:none;place-items:center;z-index:9}
+  .modal.open{display:grid}
+  .dlg{width:min(640px,92vw);background:var(--panel);border-radius:12px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .dlg h2{margin:0 0 12px;font-size:17px}
+  .dlg input,.dlg textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:inherit;margin-bottom:10px}
+  .dlg textarea{height:150px;resize:vertical}
+  .samples{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .samples button{font-size:12px;padding:4px 9px;border-radius:999px;border:1px dashed var(--line);background:#fff;cursor:pointer}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:#1d2330;color:#fff;padding:10px 16px;border-radius:8px;transition:.25s;z-index:10}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+  .stat small{color:var(--muted)}
+  @media(max-width:1100px){.app{grid-template-columns:180px 300px minmax(0,1fr)}.model-pill{display:none}.grid2,.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i>MR</i> MailRoute</div>
+  <div class="search"><input id="search" placeholder="Tìm email theo tiêu đề, người gửi…"></div>
+  <div class="model-pill"><span class="dot"></span> Model <b>tfidf-logreg v1.4.2</b> · τ<sub>OOD</sub> = 0.30 · τ<sub>review</sub> = 0.60</div>
+</header>
+<div class="app">
+  <nav>
+    <button class="compose" id="btnCompose">+ Gửi email thử nghiệm</button>
+    <div class="q active" data-q="all"><span class="sw" style="background:#94a3b8"></span>Tất cả<span class="n"></span></div>
+    <div class="navsec">Hàng đợi phòng ban</div>
+    <div id="deptQueues"></div>
+    <div class="navsec">Cần xử lý</div>
+    <div class="q" data-q="review"><span class="sw" style="background:var(--warn)"></span>Cần review<span class="n"></span></div>
+    <div class="q" data-q="ood"><span class="sw" style="background:var(--bad)"></span>Ngoài phạm vi (OOD)<span class="n"></span></div>
+    <div class="navsec">Báo cáo</div>
+    <div class="q" data-q="stats"><span class="sw" style="background:var(--accent)"></span>Tổng quan hôm nay</div>
+  </nav>
+  <section class="list">
+    <div class="listhead"><h2 id="listTitle">Tất cả</h2><small id="listCount"></small></div>
+    <div id="mails"></div>
+  </section>
+  <main class="detail" id="detail"><div class="empty">Chọn một email để xem kết quả phân loại</div></main>
+</div>
+
+<div class="modal" id="modal">
+  <div class="dlg">
+    <h2>Gửi email thử nghiệm → <code>POST /predict</code></h2>
+    <div class="samples" id="samples"></div>
+    <input id="fFrom" placeholder="Người gửi" value="khachhang@example.com">
+    <input id="fSubj" placeholder="Tiêu đề">
+    <textarea id="fBody" placeholder="Nội dung email…"></textarea>
+    <div class="actions" style="justify-content:flex-end">
+      <button class="b" id="btnCancel">Hủy</button>
+      <button class="b primary" id="btnSend">Phân loại & định tuyến</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const DEPTS = {
+  billing:{name:"Billing",color:"var(--billing)",kw:["invoice","payment","refund","charge","charged","billing","bill","overcharged","credit card","receipt","subscription","price","hóa đơn","thanh toán","hoàn tiền","trừ tiền"]},
+  tech:{name:"Tech Support",color:"var(--tech)",kw:["error","bug","crash","login","password","cannot","can't","not working","server","app","install","reset","timeout","500","lỗi","không đăng nhập","đăng nhập","sập"]},
+  sales:{name:"Sales",color:"var(--sales)",kw:["quote","pricing","demo","purchase","buy","enterprise","license","discount","partnership","proposal","báo giá","mua","hợp tác","dùng thử"]},
+  hr:{name:"HR",color:"var(--hr)",kw:["resume","cv","job","position","interview","salary","leave","vacation","hiring","candidate","ứng tuyển","phỏng vấn","nghỉ phép","lương","tuyển dụng"]},
+  legal:{name:"Legal",color:"var(--legal)",kw:["contract","nda","gdpr","lawsuit","compliance","terms","agreement","clause","legal","privacy","hợp đồng","pháp lý","điều khoản","khiếu nại"]}
+};
+const T_OOD = 0.30, T_REVIEW = 0.60;
+
+function classify(text){
+  const t = text.toLowerCase();
+  const hits = {}; let total = 0;
+  for (const [k,d] of Object.entries(DEPTS)){
+    hits[k] = [];
+    for (const w of d.kw){ if (t.includes(w)) hits[k].push(w); }
+    total += hits[k].length;
+  }
+  // softmax over (hits + small prior) as a stand-in for calibrated LR probabilities
+  const logits = Object.keys(DEPTS).map(k => 2.0*hits[k].length + 0.15);
+  const ex = logits.map(Math.exp), s = ex.reduce((a,b)=>a+b,0);
+  const probs = {}; Object.keys(DEPTS).forEach((k,i)=>probs[k]=ex[i]/s);
+  const top = Object.entries(probs).sort((a,b)=>b[1]-a[1]);
+  const [label,p] = top[0];
+  let status = "auto";
+  if (total===0 || p < T_OOD) status = "ood";
+  else if (p < T_REVIEW) status = "review";
+  return {label, p, probs, hits, status, latency: (6+Math.random()*9).toFixed(1)};
+}
+
+const seed = [
+  ["anna.nguyen@acme.vn","Charged twice for March invoice","Hi, my credit card was charged twice for the March invoice. Please refund the duplicate payment and send a new receipt.","08:12"],
+  ["dev.ops@startup.io","App crash after update 3.2","After installing version 3.2 the app shows error 500 and crashes on login. Password reset is not working either.","08:40"],
+  ["procurement@bigcorp.com","Request for enterprise quote","We would like a quote for 200 enterprise license seats and a product demo next week. Is there a volume discount?","09:05"],
+  ["linh.tran@gmail.com","Ứng tuyển vị trí Data Engineer","Chào anh/chị, em gửi CV ứng tuyển vị trí Data Engineer. Em mong có cơ hội phỏng vấn.","09:18"],
+  ["counsel@partnerlaw.com","NDA review before partnership","Please review the attached NDA and the GDPR clause before we sign the partnership agreement.","09:47"],
+  ["minh.pham@acme.vn","Hóa đơn và lỗi đăng nhập","Tôi không đăng nhập được để tải hóa đơn tháng này, hệ thống báo lỗi.","10:02"],
+  ["newsletter@foodblog.net","Top 10 pho recipes this winter","Discover the best broth secrets from Hanoi street vendors and our weekly cooking tips.","10:15"],
+  ["support-fan@mail.com","Pricing for the subscription?","What is the price of the subscription if I purchase yearly? Can I get a demo first?","10:33"],
+  ["hr.team@acme.vn","Leave request – Tết holiday","I would like to request 5 days vacation leave for Tết. Will this affect my salary?","10:51"],
+  ["random@unknown.org","Re: our trip photos","Here are the photos from Da Lat last weekend, the weather was lovely!","11:07"],
+  ["client@shop.vn","Khiếu nại điều khoản hoàn tiền","Điều khoản hoàn tiền trong hợp đồng không rõ ràng, tôi muốn được hoàn tiền.","11:20"],
+  ["mai.le@retail.vn","Question about last month","Could you check my invoice? Also, is a demo of the new plan available?","11:31"],
+  ["ops@logistics.vn","Contract renewal and login issue","Our contract ends soon. Also one user cannot sign in to the portal.","11:38"],
+  ["it@school.edu","Server timeout on API","Our server gets timeout when calling your API since this morning. Cannot complete requests.","11:44"],
+];
+let mails = seed.map((m,i)=>{ const r = classify(m[1]+" "+m[2]); return {id:i+1,from:m[0],subj:m[1],body:m[2],time:m[3],unread:i%3!==0,res:r,route:r.status==="auto"?r.label:null,human:false}; });
+let curQ = "all", curId = null;
+
+function deptTag(k){ const d=DEPTS[k]; return `<span class="tag" style="color:${d.color}">${d.name}</span>`; }
+function statusTags(m){
+  let s="";
+  if (m.route) s+=deptTag(m.route);
+  if (m.human) s+=`<span class="tag human">✓ Đã xác nhận</span>`;
+  else if (m.res.status==="review") s+=`<span class="tag flag">Cần review · ${(m.res.p*100).toFixed(0)}%</span>`;
+  else if (m.res.status==="ood") s+=`<span class="tag ood">OOD</span>`;
+  return s;
+}
+function inQueue(m,q){
+  if (q==="all") return true;
+  if (q==="review") return !m.human && m.res.status==="review";
+  if (q==="ood") return !m.human && m.res.status==="ood";
+  return m.route===q;
+}
+function renderNav(){
+  document.getElementById("deptQueues").innerHTML = Object.entries(DEPTS).map(([k,d])=>`<div class="q" data-q="${k}"><span class="sw" style="background:${d.color}"></span>${d.name}<span class="n"></span></div>`).join("");
+  document.querySelectorAll(".q").forEach(el=>{
+    el.onclick=()=>{curQ=el.dataset.q; document.querySelectorAll(".q").forEach(x=>x.classList.toggle("active",x===el)); curId=null; render();};
+  });
+}
+function counts(){
+  document.querySelectorAll(".q").forEach(el=>{ const q=el.dataset.q; const n=el.querySelector(".n"); if(n&&q!=="stats") n.textContent = mails.filter(m=>inQueue(m,q)).length; });
+}
+function render(){
+  counts();
+  const title = curQ==="all"?"Tất cả":curQ==="review"?"Cần review":curQ==="ood"?"Ngoài phạm vi (OOD)":curQ==="stats"?"Tổng quan hôm nay":DEPTS[curQ].name;
+  document.getElementById("listTitle").textContent = title;
+  if (curQ==="stats"){ document.getElementById("mails").innerHTML=""; document.getElementById("listCount").textContent=""; renderStats(); return; }
+  const kw = document.getElementById("search").value.toLowerCase();
+  const list = mails.filter(m=>inQueue(m,curQ) && (m.subj+m.from+m.body).toLowerCase().includes(kw)).sort((a,b)=>b.time.localeCompare(a.time));
+  document.getElementById("listCount").textContent = list.length+" email";
+  document.getElementById("mails").innerHTML = list.map(m=>`
+    <div class="mail ${m.unread?"unread":""} ${m.id===curId?"sel":""}" data-id="${m.id}">
+      <div class="row1"><span class="from">${m.from}</span><span class="time">${m.time}</span></div>
+      <div class="subj">${m.subj}</div><div class="snip">${m.body}</div>
+      <div class="tags">${statusTags(m)}</div>
+    </div>`).join("") || `<div class="empty" style="margin-top:60px">Hàng đợi trống 🎉</div>`;
+  document.querySelectorAll(".mail").forEach(el=>el.onclick=()=>{curId=+el.dataset.id; const m=mails.find(x=>x.id===curId); m.unread=false; render();});
+  if (curId) renderDetail(mails.find(m=>m.id===curId));
+  else document.getElementById("detail").innerHTML = `<div class="empty">Chọn một email để xem kết quả phân loại</div>`;
+}
+function highlight(text,res){
+  let out = text.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  const top = res.label;
+  const words = Object.entries(res.hits).flatMap(([k,ws])=>ws.map(w=>[w,k===top]));
+  words.sort((a,b)=>b[0].length-a[0].length);
+  for (const [w,pos] of words){
+    const re = new RegExp("("+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")(?![^<]*>)","gi");
+    out = out.replace(re,`<mark class="${pos?"":"neg"}">$1</mark>`);
+  }
+  return out;
+}
+function renderDetail(m){
+  const r = m.res;
+  const bars = Object.entries(r.probs).sort((a,b)=>b[1]-a[1]).map(([k,p])=>`
+    <div class="bar"><span>${DEPTS[k].name}</span><div class="track"><div class="fill" style="width:${(p*100).toFixed(1)}%;background:${DEPTS[k].color}"></div></div><span class="v">${(p*100).toFixed(1)}%</span></div>`).join("");
+  const statusText = m.human ? `<span class="tag human">✓ Reviewer đã xác nhận → ${DEPTS[m.route].name}</span>` :
+    r.status==="auto" ? `<span class="tag human">Tự động route (p ≥ ${T_REVIEW})</span>` :
+    r.status==="review" ? `<span class="tag flag">Confidence thấp (${T_OOD} ≤ p < ${T_REVIEW}) → chờ người review</span>` :
+    `<span class="tag ood">Không thuộc phòng ban nào (p < ${T_OOD} hoặc không có tín hiệu)</span>`;
+  const opts = Object.entries(DEPTS).map(([k,d])=>`<option value="${k}" ${k===(m.route||r.label)?"selected":""}>${d.name}</option>`).join("");
+  const words = Object.entries(r.hits).filter(([k,w])=>w.length).map(([k,w])=>`<div><b style="color:${DEPTS[k].color}">${DEPTS[k].name}</b>: ${w.map(x=>`<code>${x}</code>`).join(" ")}</div>`).join("") || `<span class="meta">Không có từ khóa nào đóng góp → dấu hiệu OOD</span>`;
+  document.getElementById("detail").innerHTML = `
+    <div class="dhead"><h1>${m.subj}</h1><div class="meta">Từ <b>${m.from}</b> · hôm nay ${m.time} · request_id <code>req_${(9000+m.id*37).toString(16)}</code></div></div>
+    <div class="body">${highlight(m.body,r)}</div>
+    <div class="card">
+      <h3>Quyết định định tuyến</h3>
+      <div class="decision"><span class="big" style="color:${DEPTS[m.route||r.label].color}">${m.route||r.status==="auto"?DEPTS[m.route||r.label].name:"Gợi ý: "+DEPTS[r.label].name}</span>${statusText}</div>
+      <div class="actions">
+        ${m.human?"":`<button class="b primary" id="btnOk">✓ Xác nhận ${DEPTS[r.label].name}</button>`}
+        <select id="selDept">${opts}</select><button class="b" id="btnMove">Chuyển hàng đợi</button>
+        <button class="b" id="btnSpam">Đánh dấu OOD / Spam</button>
+      </div>
+      <div class="meta" style="margin-top:8px">Phản hồi được lưu vào bảng <code>feedback</code> → dùng cho lần retrain tiếp theo (cron 02:00).</div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Xác suất theo lớp (calibrated)</h3>${bars}</div>
+      <div class="card"><h3>Giải thích (LIME – top features)</h3>${words}
+        <div class="meta" style="margin-top:8px"><mark style="background:#fff1a8">vàng</mark> ủng hộ lớp dự đoán · <mark style="background:#dbeafe">xanh</mark> ủng hộ lớp khác</div></div>
+    </div>
+    <div class="card"><h3>Thông tin suy luận</h3>
+      <div class="kv"><span>Model</span><span>tfidf-logreg <b>v1.4.2</b> (MLflow run <code>7f3a…c21</code>)</span>
+      <span>Latency</span><span>${r.latency} ms</span>
+      <span>Max prob</span><span>${r.p.toFixed(3)}</span>
+      <span>PII masking</span><span>email, SĐT, số thẻ đã được che trước khi log</span></div>
+    </div>`;
+  const fb = (route,msg)=>{ m.route=route; m.human=true; toast(msg); render(); };
+  const ok=document.getElementById("btnOk"); if(ok) ok.onclick=()=>fb(r.label,`Đã xác nhận → ${DEPTS[r.label].name}`);
+  document.getElementById("btnMove").onclick=()=>{const k=document.getElementById("selDept").value; fb(k,`Đã chuyển sang ${DEPTS[k].name} · feedback +1`);};
+  document.getElementById("btnSpam").onclick=()=>{m.route=null;m.human=false;m.res={...r,status:"ood"};toast("Đã đánh dấu OOD");render();};
+}
+function renderStats(){
+  const n=mails.length, auto=mails.filter(m=>m.res.status==="auto").length, rev=mails.filter(m=>m.res.status==="review").length, ood=mails.filter(m=>m.res.status==="ood").length;
+  const byDept = Object.entries(DEPTS).map(([k,d])=>{const c=mails.filter(m=>m.route===k).length;return `<div class="bar"><span>${d.name}</span><div class="track"><div class="fill" style="width:${c/n*100}%;background:${d.color}"></div></div><span class="v">${c}</span></div>`;}).join("");
+  document.getElementById("detail").innerHTML = `
+    <div class="dhead"><h1>Tổng quan hôm nay</h1><div class="meta">Số liệu mô phỏng từ Prometheus · cập nhật 15 giây/lần</div></div><br>
+    <div class="stats">
+      <div class="stat"><b>${n}</b><small>Email đã nhận</small></div>
+      <div class="stat"><b>${(auto/n*100).toFixed(0)}%</b><small>Tự động route (mục tiêu ≥ 80%)</small></div>
+      <div class="stat"><b>${rev}</b><small>Chờ review</small></div>
+      <div class="stat"><b>${(ood/n*100).toFixed(0)}%</b><small>OOD (alert nếu > 15%)</small></div>
+    </div>
+    <div class="grid2"><div class="card"><h3>Phân bổ theo phòng ban</h3>${byDept}</div>
+    <div class="card"><h3>Sức khỏe hệ thống</h3><div class="kv"><span>p95 latency</span><span>14.2 ms</span><span>Error rate</span><span>0.0%</span><span>Feedback chờ retrain</span><span>${mails.filter(m=>m.human).length}</span><span>Macro-F1 (offline)</span><span>0.873</span></div></div></div>`;
+}
+function toast(t){const e=document.getElementById("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2200);}
+
+const SAMPLES=[["Refund","Refund request","Please refund my last payment, I was overcharged on the invoice."],["Lỗi app","Không đăng nhập được","App báo lỗi khi đăng nhập từ sáng nay."],["Mơ hồ","Question","Can I get a demo and also check my invoice payment?"],["OOD","Football tonight","Who do you think wins the match tonight?"]];
+document.getElementById("samples").innerHTML = SAMPLES.map((s,i)=>`<button data-i="${i}">${s[0]}</button>`).join("");
+document.querySelectorAll("#samples button").forEach(b=>b.onclick=()=>{const s=SAMPLES[b.dataset.i];fSubj.value=s[1];fBody.value=s[2];});
+const modal=document.getElementById("modal");
+document.getElementById("btnCompose").onclick=()=>modal.classList.add("open");
+document.getElementById("btnCancel").onclick=()=>modal.classList.remove("open");
+document.getElementById("btnSend").onclick=()=>{
+  if(!fBody.value.trim()){toast("Nội dung không được rỗng (422)");return;}
+  const r=classify(fSubj.value+" "+fBody.value);
+  const id=mails.length+1, now=new Date();
+  mails.push({id,from:fFrom.value,subj:fSubj.value||"(không tiêu đề)",body:fBody.value,time:now.toTimeString().slice(0,5),unread:true,res:r,route:r.status==="auto"?r.label:null,human:false});
+  modal.classList.remove("open"); fSubj.value=fBody.value="";
+  curQ="all"; document.querySelectorAll(".q").forEach(x=>x.classList.toggle("active",x.dataset.q==="all")); curId=id;
+  toast(r.status==="auto"?`→ ${DEPTS[r.label].name} (${(r.p*100).toFixed(0)}%) trong ${r.latency} ms`:r.status==="review"?"Confidence thấp → hàng đợi review":"Phát hiện OOD");
+  render();
+};
+document.getElementById("search").oninput=render;
+renderNav(); render();
+</script>
+</body>
+</html>

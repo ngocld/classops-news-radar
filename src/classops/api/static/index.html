@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClassOps – Radar tin tức</title>
+<style>
+  :root{--bg:#f7f8fb;--card:#fff;--ink:#111827;--mute:#6b7280;--line:#e5e7eb;--blue:#2563eb;--green:#059669;--amber:#d97706;--red:#dc2626;--violet:#7c3aed}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  header{display:flex;align-items:center;gap:16px;padding:14px 28px;background:#fff;border-bottom:1px solid var(--line)}
+  header h1{font-size:18px;margin:0;font-weight:650}
+  header .sub{color:var(--mute)}
+  nav{margin-left:auto;display:flex;gap:6px}
+  nav button{border:1px solid var(--line);background:#fff;padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit}
+  nav button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  main{max-width:1180px;margin:24px auto;padding:0 20px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .card h2{font-size:15px;margin:0 0 12px}
+  label{display:block;font-weight:600;margin:10px 0 4px}
+  input,textarea,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+  textarea{min-height:120px;resize:vertical}
+  .btn{background:var(--blue);color:#fff;border:0;padding:9px 16px;border-radius:8px;cursor:pointer;font:inherit;font-weight:600}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600}
+  .auto{background:#d1fae5;color:var(--green)}.flag{background:#fef3c7;color:var(--amber)}
+  .review{background:#ede9fe;color:var(--violet)}.ood{background:#fee2e2;color:var(--red)}
+  .bar{height:8px;background:#eef2ff;border-radius:4px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--blue)}
+  .prob{display:grid;grid-template-columns:80px 1fr 48px;gap:8px;align-items:center;margin:5px 0}
+  .muted{color:var(--mute)} .big{font-size:22px;font-weight:700}
+  table{width:100%;border-collapse:collapse} td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{font-size:12px;color:var(--mute);font-weight:600}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;font:inherit;font-size:12px}
+  .chip:hover{border-color:var(--blue);color:var(--blue)}
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+  .kpi .card{padding:14px}.kpi b{display:block;font-size:22px;margin-top:4px}
+  .word{display:inline-block;margin:2px;padding:2px 6px;border-radius:4px;font-size:12px}
+  .hidden{display:none}
+  pre{white-space:pre-wrap;font-size:12px;background:#f3f4f6;padding:10px;border-radius:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ClassOps</h1><span class="sub">Radar tin tức doanh nghiệp · Sen Vàng Group</span>
+  <nav>
+    <button data-tab="predict" class="on">Phân loại</button>
+    <button data-tab="queue">Hàng đợi gán nhãn</button>
+    <button data-tab="model">Model & vận hành</button>
+  </nav>
+</header>
+<main>
+  <section id="predict">
+    <div class="grid">
+      <div class="card">
+        <h2>Gửi một tin</h2>
+        <label>Tiêu đề</label><input id="title" value="US weighs new tariffs on Southeast Asian electronics imports">
+        <label>Tóm tắt</label>
+        <textarea id="text">Washington is considering tariffs of up to 25% on electronic components assembled in Vietnam and Thailand, officials said on Monday, as trade tensions with Asian exporters rise.</textarea>
+        <div class="row" style="margin-top:12px">
+          <button class="btn" onclick="doPredict()">Phân loại & định tuyến</button>
+          <select id="sample" style="width:auto" onchange="loadSample()">
+            <option value="">Ví dụ…</option>
+            <option value="0">Tin thể thao</option><option value="1">Tin công nghệ</option>
+            <option value="2">Tin mơ hồ Business/Tech</option><option value="3">Rao vặt (ngoài phạm vi)</option>
+          </select>
+        </div>
+      </div>
+      <div class="card" id="result"><h2>Kết quả</h2><p class="muted">Chưa có dự đoán.</p></div>
+    </div>
+    <div class="card" id="explain" style="margin-top:18px;display:none"></div>
+  </section>
+
+  <section id="queue" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>Tin cần người duyệt (sắp theo độ không chắc chắn)</h2>
+        <div class="row"><span id="qstats" class="muted"></span><button class="btn ghost" onclick="loadQueue()">Làm mới</button></div></div>
+      <table><thead><tr><th style="width:52%">Tin</th><th>Model đoán</th><th>Gán nhãn đúng</th></tr></thead><tbody id="qbody"></tbody></table>
+    </div>
+  </section>
+
+  <section id="model" class="hidden">
+    <div class="kpi" id="kpis"></div>
+    <div class="grid">
+      <div class="card"><h2>Champion / Challenger</h2><div id="models"></div>
+        <div class="row" style="margin-top:12px"><input id="token" placeholder="X-Admin-Token" style="width:180px">
+          <button class="btn ghost" onclick="admin('promote')">Promote</button>
+          <button class="btn ghost" onclick="admin('rollback')">Rollback</button>
+          <button class="btn ghost" onclick="admin('retrain')">Retrain</button></div>
+        <pre id="adminout" class="hidden"></pre></div>
+      <div class="card"><h2>Cảnh báo gần đây</h2><table><tbody id="alerts"></tbody></table></div>
+    </div>
+  </section>
+</main>
+<script>
+const SAMPLES=[
+ ["Late goal sends Real Madrid into Champions League semi-finals","A stoppage-time header from the captain gave the Spanish champions a 2-1 win over Bayern Munich on Wednesday night."],
+ ["Chipmaker unveils faster memory for AI data centers","The company said its new high-bandwidth memory chips double throughput while cutting power use, with samples shipping to server makers next quarter."],
+ ["Nvidia posts record quarterly profit on AI chip demand","Shares rose 6% after the graphics chip maker reported revenue above analyst forecasts, driven by sales of processors to cloud providers."],
+ ["FOR SALE: 2 mountain bikes, barely used","Selling two bikes, good condition, helmets included. Best offer takes them, pick up only, call after 6pm or reply to this post."]];
+const $=s=>document.querySelector(s);
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on"));b.classList.add("on");
+  ["predict","queue","model"].forEach(t=>$("#"+t).classList.toggle("hidden",t!==b.dataset.tab));if(b.dataset.tab==="queue")loadQueue();if(b.dataset.tab==="model")loadModel();});
+function loadSample(){const i=$("#sample").value;if(i==="")return;$("#title").value=SAMPLES[i][0];$("#text").value=SAMPLES[i][1];}
+const DEC={auto:"Tự động gửi",flag:"Gửi kèm cờ 'chưa chắc'",review:"Chờ người duyệt",ood:"Ngoài phạm vi – không gửi"};
+async function api(path,opt={}){const r=await fetch(path,{headers:{"Content-Type":"application/json",...(opt.headers||{})},...opt});const j=await r.json();if(!r.ok)throw new Error(j.detail?JSON.stringify(j.detail):r.status);return j;}
+async function doPredict(){
+  $("#result").innerHTML="<h2>Kết quả</h2><p class='muted'>Đang phân loại…</p>";
+  try{const r=await api("/predict?explain=true",{method:"POST",body:JSON.stringify({title:$("#title").value,text:$("#text").value,source:"UI"})});
+    const probs=Object.entries(r.probabilities).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="prob"><span>${k}</span><div class="bar"><i style="width:${v*100}%"></i></div><span>${(v*100).toFixed(1)}%</span></div>`).join("");
+    $("#result").innerHTML=`<h2>Kết quả</h2><div class="row"><span class="big">${r.is_ood?"—":r.channel}</span><span class="badge ${r.decision}">${DEC[r.decision]}</span>${r.level2?`<span class="badge review">${r.level2}</span>`:""}</div>
+      <p><b>Gửi đến:</b> ${r.departments.length?r.departments.join(" · "):"<span class='muted'>không gửi</span>"}${r.secondary_channel?` <span class="muted">(kèm kênh ${r.secondary_channel})</span>`:""}</p>
+      ${probs}<p class="muted">Độ tin cậy ${(r.confidence*100).toFixed(1)}% · OOD score ${r.ood_score} · model v${r.model_version} · ${r.latency_ms} ms</p>
+      <div class="row"><button class="chip" onclick="fb('${r.id}','confirm')">👍 Đúng phòng</button><button class="chip" onclick="fb('${r.id}','irrelevant')">👎 Không liên quan</button><span id="fbmsg" class="muted"></span></div>`;
+    const e=r.explanation;if(e){const mx=Math.max(...e.lime.weights.map(w=>Math.abs(w.weight)),1e-6);
+      $("#explain").style.display="block";$("#explain").innerHTML=`<h2>Vì sao model chọn "${e.lime.label}"?</h2>
+      <p class="muted">LIME – từ làm tăng (xanh) / giảm (đỏ) xác suất kênh này:</p>${e.lime.weights.map(w=>`<span class="word" style="background:${w.weight>0?`rgba(37,99,235,${.15+.6*Math.abs(w.weight)/mx})`:`rgba(220,38,38,${.15+.6*Math.abs(w.weight)/mx})`}">${w.word} ${w.weight>0?"+":""}${w.weight.toFixed(3)}</span>`).join("")}
+      <p class="muted" style="margin-top:14px">3 tin huấn luyện gần nhất:</p><table>${e.neighbours.map(n=>`<tr><td>${n.text.slice(0,160)}…</td><td><span class="badge auto">${n.label}</span></td><td class="muted">${n.similarity}</td></tr>`).join("")}</table>`;}
+  }catch(err){$("#result").innerHTML=`<h2>Kết quả</h2><p style="color:var(--red)">Lỗi: ${err.message}</p>`;}
+}
+async function fb(id,kind){await api("/feedback",{method:"POST",body:JSON.stringify({prediction_id:id,kind,user_id:"ui-demo"})});$("#fbmsg").textContent=kind==="confirm"?"Đã ghi nhận":"Đã đưa vào hàng đợi duyệt";}
+async function loadQueue(){
+  const [q,s]=await Promise.all([api("/labeling/queue?limit=30"),api("/labeling/stats")]);
+  $("#qstats").textContent=`Nhãn mới: ${s.labels_new}/${s.retrain_min_labels} để retrain · hàng đợi: ${s.queue_size}`;
+  $("#qbody").innerHTML=q.items.map(i=>`<tr><td>${i.text_masked.slice(0,220)}</td><td><b>${i.channel}</b><br><span class="badge ${i.status==="disputed"?"ood":i.decision}">${i.status==="disputed"?"bị báo sai":DEC[i.decision]}</span><br><span class="muted">entropy ${i.entropy}</span></td>
+    <td>${["World","Sports","Business","Sci/Tech","OOD"].map(l=>`<button class="chip" onclick="label('${i.id}','${l}')">${l}</button>`).join(" ")}</td></tr>`).join("")||"<tr><td colspan=3 class='muted'>Hàng đợi trống.</td></tr>";}
+async function label(id,l){await api(`/labeling/${id}`,{method:"POST",body:JSON.stringify({label:l,reviewer:"chi-ha"})});loadQueue();}
+async function loadModel(){
+  const [m,a,st]=await Promise.all([api("/model/info"),api("/alerts?limit=10"),api("/stats")]);
+  const c=m.champion.metrics||{};
+  $("#kpis").innerHTML=[["Macro-F1 (test)",c.macro_f1],["Tự động định tuyến",st.n?((1-(st.ood_rate||0))*100).toFixed(0)+"% in-scope":"—"],["PSI drift gần nhất",m.drift?m.drift.max_psi.toFixed(3):"—"],["Tin đã xử lý (gần đây)",st.n]].map(([k,v])=>`<div class="card"><span class="muted">${k}</span><b>${v??"—"}</b></div>`).join("");
+  const row=(role,x)=>x?`<tr><td><b>${role}</b></td><td>v${x.version}</td><td>F1 ${x.metrics?.macro_f1??"—"}</td><td class="muted">${x.trained_at||""}</td></tr>`:"";
+  $("#models").innerHTML=`<table>${row("Champion",m.champion)}${row("Challenger",m.challenger)}</table><p class="muted">Ngưỡng: auto ≥ ${m.thresholds.t_auto.toFixed(2)} · flag ≥ ${m.thresholds.t_flag} · OOD > ${m.thresholds.ood_threshold.toFixed(2)} · registry: ${m.registry}</p>
+   <table>${(m.events||[]).slice(0,5).map(e=>`<tr><td class="muted">${e.created_at.replace("T"," ").slice(0,16)}</td><td>${e.event}</td><td>v${e.version??""}</td></tr>`).join("")}</table>`;
+  $("#alerts").innerHTML=a.alerts.map(x=>`<tr><td><span class="badge ${x.status==="firing"?"ood":"auto"}">${x.status}</span></td><td><b>${x.name}</b><br><span class="muted">${x.summary}</span></td><td class="muted">${x.received_at.replace("T"," ").slice(5,16)}</td></tr>`).join("")||"<tr><td class='muted'>Không có cảnh báo.</td></tr>";}
+async function admin(action){const out=$("#adminout");out.classList.remove("hidden");out.textContent="…";
+  try{out.textContent=JSON.stringify(await api(`/admin/${action}`,{method:"POST",headers:{"X-Admin-Token":$("#token").value}}),null,2);loadModel();}catch(e){out.textContent="Lỗi: "+e.message;}}
+</script>
+</body>
+</html>

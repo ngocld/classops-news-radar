@@ -1,0 +1,13 @@
+route:
+  receiver: classops-webhook
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 1h
+
+receivers:
+  - name: classops-webhook
+    webhook_configs:
+      # The API stores alerts (GET /alerts, shown in the UI). In production add an email/Teams receiver here.
+      - url: http://api:8000/alerts/webhook
+        send_resolved: true

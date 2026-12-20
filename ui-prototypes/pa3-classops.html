@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClassOps – Continuous learning console (PA3)</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c222b; --line:#2a313c; --text:#e6e9ee; --muted:#8b95a5;
+    --c1:#4c9aff; --c2:#36b37e; --c3:#ffab00; --c4:#c084fc; --bad:#ff5c5c; --ok:#36b37e; --warn:#ffab00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:13.5px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--text);background:var(--bg);display:grid;grid-template-columns:210px 1fr;height:100vh}
+  aside{background:var(--panel);border-right:1px solid var(--line);padding:16px 10px;display:flex;flex-direction:column;gap:2px}
+  .brand{font-weight:700;font-size:16px;padding:0 8px 16px;display:flex;gap:8px;align-items:center}
+  .brand i{width:24px;height:24px;border-radius:6px;background:linear-gradient(135deg,var(--c1),var(--c4));display:inline-block}
+  .nav{padding:8px 10px;border-radius:7px;cursor:pointer;color:var(--muted);display:flex;align-items:center;gap:8px}
+  .nav:hover{background:var(--panel2);color:var(--text)}
+  .nav.active{background:var(--panel2);color:var(--text);box-shadow:inset 3px 0 0 var(--c1)}
+  .badge{margin-left:auto;background:var(--bad);color:#fff;border-radius:999px;font-size:11px;padding:0 7px}
+  .badge.y{background:var(--warn);color:#111}
+  .env{margin-top:auto;font-size:12px;color:var(--muted);padding:10px;border:1px solid var(--line);border-radius:8px}
+  .env b{color:var(--text)}
+  main{overflow:auto;padding:20px 26px}
+  .top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  .top h1{margin:0;font-size:20px}
+  .top .sub{color:var(--muted)}
+  .top .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .pill{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .pill.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px;animation:p 1.6s infinite}
+  @keyframes p{50%{opacity:.3}}
+  .grid{display:grid;gap:14px}
+  .g4{grid-template-columns:repeat(4,1fr)} .g2{grid-template-columns:1fr 1fr} .g32{grid-template-columns:2fr 1fr}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card h3{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:flex;justify-content:space-between}
+  .kpi b{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;display:block}
+  .kpi small{color:var(--muted)} .up{color:var(--ok)} .down{color:var(--bad)}
+  svg text{fill:var(--muted);font-size:10px}
+  .btn{padding:7px 13px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:600 13px inherit;cursor:pointer}
+  .btn:hover{border-color:var(--muted)}
+  .btn.primary{background:var(--c1);border-color:var(--c1);color:#06101f}
+  .btn.ok{background:var(--ok);border-color:var(--ok);color:#06140c}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;padding:8px;border-bottom:1px solid var(--line)}
+  td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .tag{font-size:11px;padding:2px 8px;border-radius:999px;font-weight:600;display:inline-block}
+  .t-champ{background:rgba(54,179,126,.15);color:var(--ok)} .t-chal{background:rgba(76,154,255,.15);color:var(--c1)} .t-arch{background:var(--panel2);color:var(--muted)}
+  .t-bad{background:rgba(255,92,92,.15);color:var(--bad)} .t-warn{background:rgba(255,171,0,.15);color:var(--warn)}
+  .view{display:none}.view.active{display:block}
+  .progress{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden}
+  .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--c1),var(--c4));transition:.3s}
+  .item{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--panel2)}
+  .item .txt{margin-bottom:8px}
+  .item .meta{font-size:12px;color:var(--muted);margin-bottom:8px;display:flex;gap:14px}
+  .lbtn{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:12px inherit;margin-right:6px}
+  .lbtn:hover{border-color:var(--c1)} .lbtn.sug{border-color:var(--c1);color:var(--c1)}
+  .steps{display:flex;gap:0;margin:10px 0}
+  .step{flex:1;text-align:center;font-size:12px;color:var(--muted);position:relative;padding-top:22px}
+  .step::before{content:"";position:absolute;top:6px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--panel2);border:2px solid var(--line);z-index:1}
+  .step::after{content:"";position:absolute;top:12px;left:-50%;width:100%;height:2px;background:var(--line)}
+  .step:first-child::after{display:none}
+  .step.done{color:var(--text)} .step.done::before{background:var(--ok);border-color:var(--ok)} .step.done::after{background:var(--ok)}
+  .step.run::before{background:var(--c1);border-color:var(--c1);animation:p 1s infinite}
+  .log{background:#0a0d11;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.6 Consolas,monospace;color:#9fb3c8;height:170px;overflow:auto;white-space:pre-wrap}
+  textarea{width:100%;height:90px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:10px;font:inherit;resize:vertical}
+  .bar{display:grid;grid-template-columns:90px 1fr 46px;gap:8px;align-items:center;margin:5px 0;font-size:12.5px}
+  .bar .tr{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden} .bar .fi{height:100%;border-radius:4px}
+  .nn{font-size:12.5px;padding:7px 0;border-bottom:1px dashed var(--line)} .nn span{color:var(--muted)}
+  .alert{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+  .alert .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none}
+  .muted{color:var(--muted)}
+  .toast{position:fixed;right:20px;bottom:20px;background:var(--panel2);border:1px solid var(--line);padding:10px 14px;border-radius:8px;opacity:0;transform:translateY(20px);transition:.25s}
+  .toast.show{opacity:1;transform:none}
+  @media(max-width:1100px){.g4{grid-template-columns:1fr 1fr}.g32,.g2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><i></i>ClassOps</div>
+  <div class="nav active" data-v="overview">📈 Tổng quan</div>
+  <div class="nav" data-v="label">🏷️ Hàng đợi gán nhãn <span class="badge y" id="qBadge"></span></div>
+  <div class="nav" data-v="registry">📦 Model registry</div>
+  <div class="nav" data-v="pipeline">⚙️ Retrain pipeline</div>
+  <div class="nav" data-v="play">🧪 Playground</div>
+  <div class="nav" data-v="alerts">🔔 Cảnh báo <span class="badge" id="aBadge">2</span></div>
+  <div class="env">Môi trường <b>docker-compose / dev</b><br>Champion <b id="envChamp">v7</b> · Shadow <b id="envShadow">v8</b><br>Encoder <b>e5-small-v2</b></div>
+</aside>
+<main>
+
+<section class="view active" id="v-overview">
+  <div class="top"><h1>Tổng quan hệ thống</h1><span class="sub">24 giờ qua</span><div class="right"><span class="pill live">Live · scrape 15s</span></div></div>
+  <div class="grid g4">
+    <div class="card kpi"><h3>Requests / phút</h3><b id="kRps">312</b><small class="up">▲ 8% so với hôm qua</small></div>
+    <div class="card kpi"><h3>p95 latency</h3><b>41 ms</b><small class="up">SLO &lt; 200 ms ✓</small></div>
+    <div class="card kpi"><h3>Online accuracy*</h3><b>0.891</b><small class="down">▼ 2.4 điểm (7 ngày)</small></div>
+    <div class="card kpi"><h3>Drift score (PSI)</h3><b style="color:var(--warn)">0.23</b><small>ngưỡng retrain 0.20</small></div>
+  </div>
+  <div class="grid g32" style="margin-top:14px">
+    <div class="card"><h3>Data drift trên embedding (Evidently) <span>PSI theo ngày</span></h3><svg id="chDrift" viewBox="0 0 640 200" width="100%"></svg></div>
+    <div class="card"><h3>Phân bổ nhãn dự đoán</h3><div id="dist"></div><div class="muted" style="font-size:12px;margin-top:8px">Business tăng 9 điểm so với train set → nguyên nhân drift</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Latency p50 / p95 (ms)</h3><svg id="chLat" viewBox="0 0 640 170" width="100%"></svg></div>
+    <div class="card"><h3>Champion v7 vs Shadow v8 (cùng traffic)</h3><svg id="chShadow" viewBox="0 0 640 170" width="100%"></svg></div>
+  </div>
+  <div class="muted" style="font-size:12px;margin-top:10px">* Online accuracy tính trên các mẫu đã có nhãn từ reviewer (delayed labels).</div>
+</section>
+
+<section class="view" id="v-label">
+  <div class="top"><h1>Hàng đợi gán nhãn – Active learning</h1><span class="sub">Sắp xếp theo độ bất định (entropy) giảm dần</span></div>
+  <div class="card" style="margin-bottom:14px">
+    <h3>Tiến độ tới lần retrain kế tiếp <span id="lblProg"></span></h3>
+    <div class="progress"><i id="lblBar"></i></div>
+    <div class="muted" style="font-size:12px;margin-top:6px">Prefect flow <code>retrain_on_feedback</code> tự kích hoạt khi đủ <b>20</b> nhãn mới <b>hoặc</b> PSI &gt; 0.20</div>
+  </div>
+  <div id="queue"></div>
+</section>
+
+<section class="view" id="v-registry">
+  <div class="top"><h1>Model registry (MLflow)</h1><span class="sub">Chiến lược champion / challenger + shadow deployment</span></div>
+  <div class="card"><table><thead><tr><th>Phiên bản</th><th>Stage</th><th>Dữ liệu train</th><th>Macro-F1</th><th>OOD AUROC</th><th>p95</th><th>Tạo lúc</th><th></th></tr></thead><tbody id="reg"></tbody></table></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Cổng kiểm định trước khi promote</h3><div id="gates"></div></div>
+    <div class="card"><h3>F1 theo lớp: v7 vs v8</h3><div id="cmpCls"></div></div>
+  </div>
+</section>
+
+<section class="view" id="v-pipeline">
+  <div class="top"><h1>Retrain pipeline</h1><span class="sub">Prefect · flow <code>retrain_on_feedback</code></span><div class="right"><button class="btn primary" id="runFlow">▶ Chạy retrain ngay</button></div></div>
+  <div class="card"><h3>Lần chạy hiện tại <span id="runId">—</span></h3>
+    <div class="steps" id="steps"></div>
+    <div class="log" id="log">Chưa có lần chạy nào trong phiên này. Nhấn "Chạy retrain ngay".</div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Lịch sử chạy</h3><table><thead><tr><th>Run</th><th>Trigger</th><th>Số mẫu mới</th><th>Kết quả</th><th>Thời gian</th></tr></thead><tbody id="hist"></tbody></table></div>
+</section>
+
+<section class="view" id="v-play">
+  <div class="top"><h1>Playground</h1><span class="sub"><code>POST /predict?explain=true</code> · giải thích bằng ví dụ láng giềng</span></div>
+  <div class="grid g2">
+    <div class="card"><h3>Văn bản đầu vào</h3><textarea id="pin">Stocks fell sharply after the central bank raised interest rates, dragging the Nasdaq lower.</textarea>
+      <div style="margin-top:10px;display:flex;gap:8px"><button class="btn primary" id="pgo">Dự đoán</button><button class="btn" id="pood">Thử văn bản OOD</button></div>
+      <div id="pres" style="margin-top:14px"></div></div>
+    <div class="card"><h3>k-NN trong không gian embedding (k = 4)</h3><div id="pnn" class="muted">—</div>
+      <h3 style="margin-top:16px">Hierarchy</h3><div id="phier" class="muted">—</div></div>
+  </div>
+</section>
+
+<section class="view" id="v-alerts">
+  <div class="top"><h1>Cảnh báo (Alertmanager)</h1></div>
+  <div class="grid g2">
+    <div class="card"><h3>Đang kích hoạt</h3><div id="alertsOn"></div></div>
+    <div class="card"><h3>Luật cảnh báo (prometheus/alerts.yml)</h3><table id="rules"></table></div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const C={World:"var(--c1)",Sports:"var(--c2)",Business:"var(--c3)","Sci/Tech":"var(--c4)"};
+const KW={World:["war","president","minister","election","un","border","government","country"],Sports:["match","goal","season","team","cup","coach","win","player"],Business:["stocks","shares","bank","interest","rates","profit","market","nasdaq","economy","oil"],"Sci/Tech":["software","ai","chip","space","nasa","app","google","research","model"]};
+const $=id=>document.getElementById(id);
+function toast(t){$("toast").textContent=t;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2300);}
+document.querySelectorAll(".nav").forEach(n=>n.onclick=()=>{document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x===n));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="v-"+n.dataset.v));});
+
+/* ---------- charts (plain SVG) ---------- */
+function line(svg,series,{h=170,ymax,ymin=0,thr,labels}={}){
+  const W=640,pl=34,pr=10,pt=10,pb=22,n=series[0].d.length;
+  const ym=ymax||Math.max(...series.flatMap(s=>s.d))*1.15;
+  const x=i=>pl+i*(W-pl-pr)/(n-1), y=v=>pt+(h-pt-pb)*(1-(v-ymin)/(ym-ymin));
+  let g="";
+  for(let k=0;k<=4;k++){const v=ymin+(ym-ymin)*k/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#2a313c"/><text x="${pl-6}" y="${y(v)+3}" text-anchor="end">${v<1?(ym-ymin<.1?v.toFixed(3):v.toFixed(2)):Math.round(v)}</text>`;}
+  (labels||[]).forEach((l,i)=>{if(l)g+=`<text x="${x(i)}" y="${h-6}" text-anchor="middle">${l}</text>`;});
+  if(thr!=null)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(thr)}" y2="${y(thr)}" stroke="var(--bad)" stroke-dasharray="5 4"/><text x="${W-pr}" y="${y(thr)-4}" text-anchor="end" style="fill:var(--bad)">ngưỡng ${thr}</text>`;
+  series.forEach(s=>{
+    const pts=s.d.map((v,i)=>`${x(i)},${y(v)}`).join(" ");
+    if(s.area)g+=`<polygon points="${x(0)},${y(ymin)} ${pts} ${x(n-1)},${y(ymin)}" fill="${s.c}" opacity=".12"/>`;
+    g+=`<polyline points="${pts}" fill="none" stroke="${s.c}" stroke-width="2" ${s.dash?'stroke-dasharray="4 3"':""}/>`;
+    g+=`<circle cx="${x(n-1)}" cy="${y(s.d[n-1])}" r="3.5" fill="${s.c}"/>`;
+  });
+  let lg=0;series.forEach(s=>{g+=`<rect x="${pl+8+lg}" y="${pt}" width="10" height="3" fill="${s.c}"/><text x="${pl+22+lg}" y="${pt+5}">${s.name}</text>`;lg+=s.name.length*6+34;});
+  $(svg).innerHTML=g;
+}
+const days=["1/12","","3/12","","5/12","","7/12","","9/12","","11/12","","13/12"];
+line("chDrift",[{name:"PSI embedding",c:"var(--warn)",area:1,d:[.04,.05,.05,.07,.06,.09,.11,.12,.14,.17,.19,.21,.23]},{name:"PSI prediction",c:"var(--c1)",d:[.02,.03,.03,.04,.04,.05,.06,.08,.09,.10,.12,.13,.15]}],{h:200,ymax:.3,thr:.2,labels:days});
+const hrs=Array.from({length:24},(_,i)=>i%4===0?i+"h":"");
+line("chLat",[{name:"p50",c:"var(--c2)",d:[18,17,17,16,16,17,19,22,24,25,24,23,24,25,26,24,23,22,21,20,19,19,18,18]},{name:"p95",c:"var(--c1)",d:[35,33,32,31,31,33,37,44,48,51,47,45,46,49,52,47,44,42,40,38,37,36,35,41]}],{labels:hrs});
+line("chShadow",[{name:"v7 champion acc",c:"var(--c2)",d:[.905,.903,.901,.898,.897,.896,.894,.893,.892,.891,.891,.890,.891]},{name:"v8 shadow acc",c:"var(--c4)",dash:1,d:[.912,.914,.913,.915,.916,.915,.917,.918,.917,.919,.918,.92,.921]}],{ymin:.88,ymax:.93,labels:days});
+$("dist").innerHTML=[["World",.22,.25],["Sports",.21,.25],["Business",.34,.25],["Sci/Tech",.23,.25]].map(([k,v,b])=>`<div class="bar"><span>${k}</span><div class="tr"><div class="fi" style="width:${v*100/0.4}%;background:${C[k]}"></div></div><span>${(v*100).toFixed(0)}%</span></div>`).join("");
+setInterval(()=>$("kRps").textContent=290+Math.round(Math.random()*45),2500);
+
+/* ---------- labeling queue ---------- */
+let newLabels=13; const NEED=20;
+let queue=[
+  {t:"Oil prices climb as the government imposes new border controls on exports",p:{World:.41,Business:.44,"Sci/Tech":.05,Sports:.10},src:"api · 08:14"},
+  {t:"Google research team trains AI model to predict football match outcomes",p:{"Sci/Tech":.38,Sports:.36,Business:.18,World:.08},src:"api · 08:31"},
+  {t:"Chip shortage hits car makers' profit as shares slide",p:{Business:.47,"Sci/Tech":.42,World:.07,Sports:.04},src:"batch · 09:02"},
+  {t:"President attends cup final as the national team wins on penalties",p:{Sports:.49,World:.45,Business:.04,"Sci/Tech":.02},src:"api · 09:20"},
+  {t:"NASA budget cut approved by the minister amid economy concerns",p:{"Sci/Tech":.35,World:.33,Business:.29,Sports:.03},src:"api · 09:41"},
+];
+const ent=p=>-Object.values(p).reduce((s,v)=>s+v*Math.log2(v),0);
+function renderQueue(){
+  queue.sort((a,b)=>ent(b.p)-ent(a.p));
+  $("queue").innerHTML=queue.map((q,i)=>{const top=Object.entries(q.p).sort((a,b)=>b[1]-a[1]);return `<div class="item"><div class="txt">${q.t}</div>
+    <div class="meta"><span>Entropy <b style="color:var(--warn)">${ent(q.p).toFixed(2)}</b> bit</span><span>Top-2: ${top[0][0]} ${(top[0][1]*100).toFixed(0)}% · ${top[1][0]} ${(top[1][1]*100).toFixed(0)}%</span><span>${q.src}</span></div>
+    ${Object.keys(C).map(k=>`<button class="lbtn ${k===top[0][0]?"sug":""}" data-i="${i}" data-k="${k}">${k}</button>`).join("")}<button class="lbtn" data-i="${i}" data-k="OOD" style="color:var(--bad)">OOD</button></div>`;}).join("")||`<div class="card muted">Hàng đợi trống. Model đang tự tin với mọi dự đoán gần đây.</div>`;
+  document.querySelectorAll("#queue .lbtn").forEach(b=>b.onclick=()=>{queue.splice(+b.dataset.i,1);newLabels++;toast(`Đã gán "${b.dataset.k}" → feedback table`);renderQueue();if(newLabels>=NEED)toast("Đủ 20 nhãn mới → có thể chạy retrain");});
+  $("lblProg").textContent=`${Math.min(newLabels,NEED)} / ${NEED}`;$("lblBar").style.width=Math.min(100,newLabels/NEED*100)+"%";$("qBadge").textContent=queue.length||"";
+}
+renderQueue();
+
+/* ---------- registry ---------- */
+let models=[
+  {v:"v8",stage:"Challenger",data:"AG News + 412 feedback",f1:.918,auroc:.951,p95:43,t:"12/12 02:10"},
+  {v:"v7",stage:"Champion",data:"AG News + 288 feedback",f1:.904,auroc:.944,p95:41,t:"05/12 02:08"},
+  {v:"v6",stage:"Archived",data:"AG News + 120 feedback",f1:.897,auroc:.936,p95:40,t:"28/11 02:11"},
+  {v:"v5",stage:"Archived",data:"AG News",f1:.889,auroc:.921,p95:39,t:"21/11 02:05"},
+];
+function renderReg(){
+  const champ=models.find(m=>m.stage==="Champion"), chal=models.find(m=>m.stage==="Challenger");
+  $("reg").innerHTML=models.map(m=>`<tr><td><b>${m.v}</b></td><td><span class="tag ${m.stage==="Champion"?"t-champ":m.stage==="Challenger"?"t-chal":"t-arch"}">${m.stage}${m.stage==="Challenger"?" · shadow 100%":""}</span></td><td>${m.data}</td><td>${m.f1.toFixed(3)}</td><td>${m.auroc.toFixed(3)}</td><td>${m.p95} ms</td><td class="muted">${m.t}</td>
+    <td>${m.stage==="Challenger"?`<button class="btn ok" id="promote">Promote → Champion</button>`:m.stage==="Archived"?`<button class="btn" data-rb="${m.v}">Rollback</button>`:""}</td></tr>`).join("");
+  if(chal){
+    const g=[["Macro-F1 ≥ 0.88",chal.f1>=.88],["Không tệ hơn champion (ΔF1 ≥ 0)",chal.f1>=champ.f1],["OOD AUROC ≥ 0.90",chal.auroc>=.9],["p95 ≤ 200 ms",chal.p95<=200],["Fairness gap (theo độ dài) ≤ 5 điểm",true],["Test bất biến (đổi tên riêng)",true],["Shadow 48h: agreement ≥ 90%",true]];
+    $("gates").innerHTML=g.map(([n,ok])=>`<div class="nn">${ok?"✅":"❌"} ${n}</div>`).join("");
+    $("cmpCls").innerHTML=[["World",.91,.92],["Sports",.97,.97],["Business",.85,.88],["Sci/Tech",.88,.90]].map(([k,a,b])=>`<div class="bar"><span>${k}</span><div class="tr" style="position:relative"><div class="fi" style="width:${a*100}%;background:var(--c2);opacity:.6"></div></div><span>${a}</span></div><div class="bar"><span class="muted">  v8</span><div class="tr"><div class="fi" style="width:${b*100}%;background:var(--c4)"></div></div><span>${b}</span></div>`).join("");
+  } else {$("gates").innerHTML=`<div class="muted">Không có challenger. Chạy retrain để tạo phiên bản mới.</div>`;$("cmpCls").innerHTML=`<div class="muted">—</div>`;}
+  const pr=$("promote"); if(pr) pr.onclick=()=>{champ.stage="Archived";chal.stage="Champion";$("envChamp").textContent=chal.v;$("envShadow").textContent="—";toast(`${chal.v} đã thành Champion · rolling restart api`);renderReg();};
+  document.querySelectorAll("[data-rb]").forEach(b=>b.onclick=()=>toast(`Rollback ${b.dataset.rb}: cần xác nhận của admin (mô phỏng)`));
+}
+renderReg();
+
+/* ---------- pipeline ---------- */
+const STEPS=["Lấy feedback","Validate data","Encode","Train head","Evaluate","Register","Shadow deploy"];
+let hist=[["#41","drift PSI 0.21",124,"✅ v8 registered","12/12 02:10 · 3m12s"],["#40","20 nhãn mới",96,"✅ v7 registered","05/12 02:08 · 2m58s"],["#39","schedule",40,"❌ fail gate ΔF1 < 0","01/12 02:00 · 2m41s"]];
+function renderHist(){$("hist").innerHTML=hist.map(r=>`<tr>${r.map((c,i)=>`<td class="${i===4?"muted":""}">${c}</td>`).join("")}</tr>`).join("");}
+function drawSteps(k){$("steps").innerHTML=STEPS.map((s,i)=>`<div class="step ${i<k?"done":i===k?"run":""}">${s}</div>`).join("");}
+drawSteps(-1); renderHist();
+$("runFlow").onclick=()=>{
+  const btn=$("runFlow"); btn.disabled=true;
+  const id="#"+(42+hist.length-3), v="v"+(models.length+5);
+  $("runId").textContent=id+" · trigger: manual"; $("log").textContent="";
+  const lines=[
+    [`[prefect] flow retrain_on_feedback ${id} started`,`[data] pulled ${newLabels} new labels from postgres.feedback (PII masked)`],
+    [`[gx] expectations: 12/12 passed (no nulls, len 5–2000, no train/test leak)`],
+    [`[encode] e5-small-v2 → 120,${newLabels} vectors (384-d) · cached in redis`],
+    [`[train] LogisticRegression(C=2.0) multi-head: level_1, level_2`,`[mlflow] run 9c1e…f02 logged params, metrics`],
+    [`[eval] macro_f1=0.921  ood_auroc=0.953  hier_f1=0.934  p95=44ms`,`[gate] ΔF1 vs champion = +0.003 ✓`],
+    [`[registry] registered model doc-clf ${v} → stage=Challenger`],
+    [`[deploy] shadow traffic 100% → ${v} (responses not returned to users)`,`[prefect] flow completed ✓`]];
+  let k=0; drawSteps(0);
+  const tick=()=>{ lines[k].forEach(l=>$("log").textContent+=new Date().toTimeString().slice(0,8)+" "+l+"\n"); $("log").scrollTop=1e6; k++; drawSteps(k);
+    if(k<STEPS.length) setTimeout(tick,700); else {
+      models.forEach(m=>{if(m.stage==="Challenger")m.stage="Archived";});
+      models.unshift({v,stage:"Challenger",data:`AG News + ${412+newLabels} feedback`,f1:.921,auroc:.953,p95:44,t:"vừa xong"});
+      hist.unshift([id,"manual",newLabels,`✅ ${v} registered`,"vừa xong · 0m05s"]); newLabels=0; renderQueue(); renderHist(); renderReg();
+      $("envShadow").textContent=v; btn.disabled=false; toast(`${v} đã đăng ký làm Challenger`);
+    }};
+  setTimeout(tick,300);
+};
+
+/* ---------- playground ---------- */
+const TRAIN=[["Wall St. bears claw back into the black as rates stay put","Business"],["Fed raises interest rates by a quarter point","Business"],["Nasdaq slides on weak tech profit outlook","Business"],["Oil hits record as markets fret about supply","Business"],["Google unveils new AI chip for research","Sci/Tech"],["NASA probe sends back new images of Mars","Sci/Tech"],["Coach praises team after cup win","Sports"],["Minister resigns after election defeat","World"],["UN calls for border ceasefire","World"],["Player scores late goal to seal season title","Sports"]];
+function predict(t){
+  const w=t.toLowerCase().match(/[a-z]+/g)||[]; const s={}; let tot=0;
+  for(const k in KW){s[k]=w.filter(x=>KW[k].includes(x)).length;tot+=s[k];}
+  const ex=Object.fromEntries(Object.entries(s).map(([k,v])=>[k,Math.exp(1.4*v)])); const Z=Object.values(ex).reduce((a,b)=>a+b,0);
+  const p=Object.fromEntries(Object.entries(ex).map(([k,v])=>[k,v/Z]));
+  const nn=TRAIN.map(([tx,l])=>{const tw=tx.toLowerCase().match(/[a-z]+/g);const ov=tw.filter(x=>w.includes(x)||KW[l].includes(x)&&w.some(y=>KW[l].includes(y))).length;return {tx,l,sim:Math.min(.97,.35+ov*.12+Math.random()*.04)};}).sort((a,b)=>b.sim-a.sim).slice(0,4);
+  const dist=1-nn[0].sim; return {p,nn,ood:tot===0||dist>.55,dist};
+}
+function runPlay(){
+  const r=predict($("pin").value); const top=Object.entries(r.p).sort((a,b)=>b[1]-a[1]);
+  $("pres").innerHTML=(r.ood?`<div class="tag t-bad" style="margin-bottom:8px">OOD · khoảng cách tới centroid gần nhất = ${r.dist.toFixed(2)} > 0.55</div>`:`<div style="font-size:18px;font-weight:650;margin-bottom:8px;color:${C[top[0][0]]}">${top[0][0]} · ${(top[0][1]*100).toFixed(1)}%</div>`)+
+    top.map(([k,v])=>`<div class="bar"><span>${k}</span><div class="tr"><div class="fi" style="width:${v*100}%;background:${C[k]}"></div></div><span>${(v*100).toFixed(0)}%</span></div>`).join("")+
+    `<div class="muted" style="font-size:12px;margin-top:8px">model ${$("envChamp").textContent} · ${Math.round(28+Math.random()*20)} ms · entropy ${ent(r.p).toFixed(2)} ${ent(r.p)>1.2?"→ đã đưa vào hàng đợi gán nhãn":""}</div>`;
+  $("pnn").innerHTML=r.nn.map(n=>`<div class="nn">${n.tx}<br><span>cos = ${n.sim.toFixed(2)} · nhãn <b style="color:${C[n.l]}">${n.l}</b></span></div>`).join("");
+  $("phier").innerHTML=r.ood?"—":`<div class="nn">Cấp 1: <b>${top[0][0]}</b></div><div class="nn">Cấp 2: <b>${{Business:"Markets",World:"Politics","Sci/Tech":"Technology",Sports:"Football"}[top[0][0]]}</b> <span>(head level_2)</span></div>`;
+  if(ent(r.p)>1.2&&!r.ood){queue.push({t:$("pin").value,p:r.p,src:"playground · vừa xong"});renderQueue();}
+}
+$("pgo").onclick=runPlay; $("pood").onclick=()=>{$("pin").value="Mix two cups of flour with sugar and bake for 30 minutes.";runPlay();}; runPlay();
+
+/* ---------- alerts ---------- */
+$("alertsOn").innerHTML=[["var(--warn)","EmbeddingDriftHigh","PSI = 0.23 > 0.20 trong 2h · đã trigger flow #41","warning · 3h trước"],["var(--bad)","OnlineAccuracyDrop","accuracy 7 ngày giảm 2.4 điểm (> 2)","critical · 40 phút trước"]].map(([c,n,d,t])=>`<div class="alert"><span class="dot" style="background:${c}"></span><div><b>${n}</b><div class="muted">${d}</div><div class="muted" style="font-size:11px">${t}</div></div></div>`).join("");
+$("rules").innerHTML=`<tr><th>Alert</th><th>Biểu thức</th><th>for</th></tr>`+[["HighLatencyP95","histogram_quantile(0.95, …) > 0.2","5m"],["HighErrorRate","rate(http_5xx[5m]) / rate(http_total[5m]) > 0.05","5m"],["OODRateHigh","rate(pred_ood_total[1h]) / rate(pred_total[1h]) > 0.15","30m"],["EmbeddingDriftHigh","evidently_embedding_psi > 0.2","2h"],["OnlineAccuracyDrop","delta(online_acc_7d[7d]) < -0.02","1h"],["ModelServiceDown","up{job='api'} == 0","1m"]].map(r=>`<tr><td><b>${r[0]}</b></td><td><code style="font-size:11.5px">${r[1]}</code></td><td>${r[2]}</td></tr>`).join("");
+</script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - run: pip install ruff
+      - run: ruff check src tests scripts
+
+  test:
+    name: Unit + integration tests
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "${{ env.PYTHON_VERSION }}"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: pytest (unit + integration) with coverage
+        run: pytest tests/unit tests/integration --cov=classops --cov-report=term --cov-report=xml
+      - uses: actions/upload-artifact@v4
+        with: { name: coverage, path: coverage.xml }
+
+  data-model:
+    name: Data quality + model validation
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "${{ env.PYTHON_VERSION }}"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Cache datasets
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: datasets-agnews-20ng-v1
+      - name: Download AG News + 20 Newsgroups
+        run: |
+          PYTHONPATH=src python -c "from classops.data.ingest import download_ag_news, load_ood, load_scitech_level2; download_ag_news(); load_ood(); load_scitech_level2()"
+      - name: Data-quality tests
+        run: pytest tests/data -v
+      - name: Train model (local, no MLflow)
+        run: PYTHONPATH=src python -m classops.train --no-mlflow
+      - name: Model validation tests (quality bars, CheckList, latency)
+        run: pytest tests/model -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-report
+          path: |
+            reports/metrics.json
+            reports/figures/
+
+  docker:
+    name: Build image + compose smoke test
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Run tests inside the image (test stage)
+        run: |
+          docker build --target test -t classops:test .
+          docker run --rm classops:test
+      - name: Build runtime image
+        run: docker build --target runtime -t classops:latest .
+      - name: Start the stack (quick bootstrap model)
+        run: |
+          cp .env.example .env
+          sed -i 's/^TRAIN_SAMPLE=.*/TRAIN_SAMPLE=8000/' .env
+          docker compose up -d
+      - name: Wait for the first model and smoke-test the API
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fs localhost:8000/health | grep -q '"model_loaded":true'; then break; fi
+            sleep 10
+          done
+          curl -fs localhost:8000/health
+          curl -fs -X POST localhost:8000/predict -H 'Content-Type: application/json' \
+            -d '{"title":"Striker scores twice","text":"The striker scored twice as the champions won the league final on Sunday."}' | tee /tmp/pred.json
+          grep -q '"channel":"Sports"' /tmp/pred.json
+          curl -fs localhost:8000/metrics | grep -q classops_predictions_total
+          curl -fs localhost:9090/-/ready
+          curl -fs localhost:3000/api/health
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 200
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
+  release:
+    name: Publish image (CD)
+    runs-on: ubuntu-latest
+    needs: [data-model, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Lowercase repository name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runtime
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}

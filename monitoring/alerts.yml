@@ -1,0 +1,60 @@
+# Six alert rules mapped to Part A success metrics. Runbook: docs/operations.md#alerts
+groups:
+  - name: classops-service
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"api|worker"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} is down"
+          description: "Prometheus cannot scrape {{ $labels.job }} for 1 minute."
+
+      - alert: HighLatencyP95
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(classops_http_request_duration_seconds_bucket{path=~"/predict.*"}[5m]))) > 0.2
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 /predict latency above 200 ms (NFR-01)"
+          description: "Current p95 = {{ $value | humanizeDuration }}."
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(classops_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(classops_http_requests_total[5m])), 1e-9) > 0.005
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "5xx error rate above 0.5%"
+          description: "Error ratio = {{ $value | humanizePercentage }}."
+
+  - name: classops-model
+    rules:
+      - alert: HighOODRate
+        expr: |
+          sum(rate(classops_predictions_total{decision="ood"}[10m]))
+            / clamp_min(sum(rate(classops_predictions_total[10m])), 1e-9) > 0.15
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 15% of incoming news is out of scope"
+          description: "OOD share = {{ $value | humanizePercentage }} (normal is about 5%). A new feed may be sending spam or off-topic content."
+
+      - alert: DataDriftDetected
+        expr: classops_drift_psi{kind="max"} > 0.2
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: "Data drift: PSI {{ $value | printf \"%.2f\" }} > 0.2"
+          description: "Traffic no longer matches the training distribution. Label the review queue; retraining is triggered automatically."
+
+      - alert: ModelQualityDegraded
+        expr: |
+          sum(increase(classops_feedback_total{kind=~"correct|irrelevant", role="recipient"}[1h]))
+            / clamp_min(sum(increase(classops_predictions_total{decision=~"auto|flag"}[1h])), 1) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Departments report more than 5% misrouted news"
+          description: "Misroute feedback ratio = {{ $value | humanizePercentage }} over the last hour (business KPI ≤ 5%)."
